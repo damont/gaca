@@ -118,7 +118,59 @@ def _parser() -> argparse.ArgumentParser:
     connect.add_argument("--hermes-home", default=None, help="default: GACA_HERMES_HOME or ~/.hermes")
     connect.add_argument("--base-url", default=None, help="default: http://127.0.0.1:<api port>")
     connect.add_argument("--rotate", action="store_true", help="replace tokens already in place (default: only wire profiles that have none)")
+
+    skills = sub.add_parser("skills", help="the GACA skills installed in Hermes: what an agent has edited").add_subparsers(dest="skills_command", required=True)
+    status = skills.add_parser("status", help="list GACA skill files that were edited after GACA installed them (they stop receiving updates)")
+    status.add_argument("--hermes-home", default=None, help="default: GACA_HERMES_HOME or ~/.hermes")
+    status.add_argument("--diff", action="store_true", help="show what changed")
+    restore = skills.add_parser("restore", help="put GACA's version back over edited skill files, keeping a copy of each edit")
+    restore.add_argument("skill", nargs="*", help="only these skills (default: every edited one)")
+    restore.add_argument("--hermes-home", default=None, help="default: GACA_HERMES_HOME or ~/.hermes")
     return parser
+
+
+def _skills(args) -> int:
+    import datetime
+    import difflib
+
+    from .provisioning import skill_sync
+
+    home = Path(args.hermes_home or settings.hermes_home).expanduser()
+    if not home.is_dir():
+        print(f"No Hermes home at {home}. Pass --hermes-home.", file=sys.stderr)
+        return 1
+    source = skill_sync.default_source()
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    any_edited = False
+    for profile, env_path in hermes_connect.profile_env_paths(home).items():
+        skills_dir = env_path.parent / "skills"
+        try:
+            if args.skills_command == "status":
+                found = skill_sync.edits(source, skills_dir, default_profile=profile == "default")
+                for edit in found:
+                    any_edited = True
+                    print(f"  {profile:12} {edit.relative}")
+                    if args.diff:
+                        lines = difflib.unified_diff(
+                            edit.upstream.decode("utf-8", "replace").splitlines(), edit.local.decode("utf-8", "replace").splitlines(),
+                            "GACA", "installed", lineterm="", n=1)
+                        print("\n".join("      " + line for line in lines))
+            else:
+                keep = home / "gaca-skill-edits" / stamp / profile
+                done = skill_sync.restore(source, skills_dir, keep, default_profile=profile == "default", only=set(args.skill) or None)
+                for relative in done:
+                    any_edited = True
+                    print(f"  {profile:12} restored {relative}  (your copy: {keep / relative})")
+        except skill_sync.SkillSyncError as error:
+            print(f"  {profile:12} skipped: {error}", file=sys.stderr)
+    if not any_edited:
+        print("No GACA skill file has been edited since GACA installed it." if args.skills_command == "status" else "Nothing to restore.")
+    elif args.skills_command == "status":
+        print("\nThese files no longer receive GACA updates. `gaca-api skills restore` puts GACA's version back and keeps a copy;\n"
+              "put anything you want to keep into the gaca-preferences skill instead.")
+    else:
+        print("\nIf an edit held a choice you want to keep, tell your agent to record it in the gaca-preferences skill.")
+    return 0
 
 
 async def _pair(ttl: int, url: str | None, show_qr: bool) -> int:
@@ -455,6 +507,8 @@ def main(argv: list[str] | None = None) -> int:
             "restore-backup": lambda: _cloud_restore_backup(args.backup),
         }
         return asyncio.run(_with_database(handlers[args.cloud_command]))
+    if args.command == "skills":
+        return _skills(args)
     if args.command == "hermes":
         return asyncio.run(_with_database(lambda: _hermes_connect(args.hermes_home, args.base_url, args.rotate)))
     return 2

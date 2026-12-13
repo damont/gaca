@@ -25,7 +25,9 @@ END = "<!-- gaca:end -->"
 TEXT = (
     "You are built to work with GACA, the app your person uses. Use the GACA skills and API whenever they "
     "can do the job (alerts, reminders, pages, the briefing) instead of working around them, or just "
-    "promising to remember something."
+    "promising to remember something. The GACA skills (the ones in the gaca folder) are managed by GACA and replaced "
+    "when it is upgraded, so do not edit them: when your person asks to change how GACA behaves for them, record it "
+    "in the gaca-preferences skill instead."
 )
 BLOCK = f"{BEGIN}\n{TEXT}\n{END}"
 _BLOCK = re.compile(re.escape(BEGIN) + r".*?" + re.escape(END), re.S)

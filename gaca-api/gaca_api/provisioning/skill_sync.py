@@ -26,6 +26,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 CATEGORY = "gaca"
+LOCAL_CATEGORY = "gaca-local"  # the person's own, never written by sync(): see ensure_preferences
+PREFERENCES = "gaca-preferences"
 MANIFEST = ".gaca-managed.json"
 _NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
 _PART = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}")
@@ -55,6 +57,44 @@ class SyncResult:
     @property
     def changed(self) -> bool:
         return bool(self.written or self.updated or self.removed)
+
+
+def _preferences_text(skills: list[str]) -> str:
+    sections = "\n\n".join(f"## {name}\n\n(nothing yet)" for name in skills)
+    return f"""---
+name: {PREFERENCES}
+description: This person's own choices for how the GACA skills behave for them (what the heartbeat watches and skips, how the briefing is laid out, how loud alerts are, reminders habits). Load it whenever you use a gaca skill, and read the section for that skill first. When the person asks to change how GACA behaves, record the change here in plain words, not in the gaca skills themselves, which GACA replaces on upgrade.
+license: MIT
+metadata:
+  author: GACA
+---
+
+# GACA preferences
+
+This skill belongs to the person, not to GACA. GACA creates it once and never overwrites it. Edit it freely.
+
+Keep each choice short and specific, with the reason when you know it. Put it under the heading of the skill it changes.
+Remove a line when the person withdraws it. If a choice cannot be said in a sentence or two, it probably needs a change to
+GACA itself, and the person should be told that instead.
+
+{sections}
+"""
+
+
+def ensure_preferences(skills_dir: Path, source: Path | None = None) -> bool:
+    """Create `<skills_dir>/gaca-local/gaca-preferences/SKILL.md` if it is not there yet; never touch
+    it once it exists (it is the person's, and agents are meant to edit it). True if it was made."""
+    names = sorted(rel.split("/", 1)[0] for rel in read_source(source or default_source()) if rel.endswith("/SKILL.md") and rel.count("/") == 1)
+    _real_dir(skills_dir, create=False)
+    folder = skills_dir / LOCAL_CATEGORY
+    _real_dir(folder, create=True)
+    folder = folder / PREFERENCES
+    _real_dir(folder, create=True)
+    target = folder / "SKILL.md"
+    if os.path.lexists(target):
+        return False
+    _write_atomic(target, _preferences_text(names).encode(), 0o644)
+    return True
 
 
 def default_source() -> Path:
@@ -183,6 +223,65 @@ def _prune_empty(folder: Path, root: Path) -> None:
         except OSError:
             return
         folder = folder.parent
+
+
+@dataclass
+class Edit:
+    relative: str
+    local: bytes
+    upstream: bytes
+
+
+def _read_bytes(path: Path) -> bytes:
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise SkillSyncError(f"{path} is not a regular file")
+        return os.read(fd, _MAX_FILE + 1)
+    finally:
+        os.close(fd)
+
+
+def edits(source: Path, skills_dir: Path, *, default_profile: bool = False) -> list[Edit]:
+    """The installed GACA skill files that someone has changed since GACA wrote them, with both versions.
+    These are exactly the files `sync` leaves alone, so they no longer receive upgrades."""
+    wanted = read_source(source)
+    if not default_profile:
+        wanted = {rel: v for rel, v in wanted.items() if rel.split("/", 1)[0] not in DEFAULT_PROFILE_ONLY}
+    root = skills_dir / CATEGORY
+    if not root.is_dir() or root.is_symlink():
+        return []
+    manifest = _read_manifest(root)
+    found: list[Edit] = []
+    for relative, (data, _mode) in wanted.items():
+        try:
+            current = _current_hash(root / relative)
+        except SkillSyncError:
+            continue
+        if current is None or current == _sha(data) or manifest.get(relative) == current:
+            continue
+        found.append(Edit(relative, _read_bytes(root / relative), data))
+    return found
+
+
+def restore(
+    source: Path, skills_dir: Path, keep_dir: Path, *, default_profile: bool = False, only: set[str] | None = None
+) -> list[str]:
+    """Put GACA's version back over every edited file (or just those of the skills named in `only`),
+    first saving the edited one under `keep_dir` so nothing is lost. Returns the files restored."""
+    wanted = read_source(source)
+    done: list[str] = []
+    for edit in edits(source, skills_dir, default_profile=default_profile):
+        if only and edit.relative.split("/", 1)[0] not in only:
+            continue
+        saved = keep_dir / edit.relative
+        saved.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        _write_atomic(saved, edit.local, 0o600)
+        _write_atomic(skills_dir / CATEGORY / edit.relative, edit.upstream, wanted[edit.relative][1])
+        done.append(edit.relative)
+    if done:
+        sync(source, skills_dir, default_profile=default_profile)  # bring the manifest up to date
+    return done
 
 
 def sync(

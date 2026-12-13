@@ -107,7 +107,8 @@ def install_skills(home: Path, source: Path | None = None) -> dict[str, skill_sy
             )
             try:
                 soul_block.apply(env_path.parent)
-            except (soul_block.SoulBlockError, OSError):
+                skill_sync.ensure_preferences(env_path.parent / "skills", source)
+            except (soul_block.SoulBlockError, skill_sync.SkillSyncError, OSError):
                 pass  # a SOUL.md we cannot touch must not hide that the skills went in
         except skill_sync.SkillSyncError as error:
             results[profile] = str(error)

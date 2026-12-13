@@ -21,6 +21,12 @@ metadata:
 
 GACA is the user's phone app for this agent. It is how you reach them when they are not in the chat, and where durable things live: alerts, the daily briefing, and small web pages. Use it, not memory or notes, for these.
 
+## Do not edit the GACA skills; keep the person's choices in `gaca-preferences`
+
+The skills named `gaca`, `gaca-alerts`, `gaca-artifacts`, `gaca-briefing`, `gaca-efficiency`, `gaca-heartbeat` and `gaca-reminders` are installed and kept up to date by GACA. An upgrade replaces them, and a file you have edited stops receiving fixes. So when the person asks you to change how GACA behaves for them ("be quieter about receipts", "always include the school calendar", "alert me about replies from my mother"), do not patch those skills. Load the `gaca-preferences` skill, add the choice under the heading for the skill it changes, in plain words, and tell the person you did. Every GACA skill reads its own heading there first. Skills you make yourself, and skills outside the `gaca` folder, are yours to edit as you like.
+
+If the person asks for something a preference cannot express (a new kind of check, a changed API call), say so and suggest it as a change to GACA itself instead of editing the installed copy.
+
 ## Which skill for what
 
 | The user needs… | Use |

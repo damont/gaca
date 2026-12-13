@@ -56,7 +56,7 @@ def test_every_script_compiles():
 def test_skills_refer_only_to_skills_that_exist():
     for skill in skill_dirs():
         for ref in re.findall(r"(?<![\w-])gaca-[a-z]+\b", (skill / "SKILL.md").read_text()):  # not data-gaca-lib
-            assert ref in EXPECTED or ref in ("gaca-api",), f"{skill.name} mentions unknown skill {ref}"
+            assert ref in EXPECTED or ref in ("gaca-api", "gaca-preferences"), f"{skill.name} mentions unknown skill {ref}"
 
 
 def test_the_core_skill_points_at_every_other_skill():

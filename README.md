@@ -215,6 +215,14 @@ Profiles you create later, in the app or by hand, get both automatically. Re-run
 `gaca-api hermes connect`) after a `git pull` updates the skills; a skill file that an agent has edited is left
 alone and reported, never overwritten. `gaca-api token list|revoke` manages the tokens.
 
+**Changing how GACA behaves for you.** Do not edit the skills in the `gaca` folder: they are GACA's, and an edited file
+stops receiving fixes. The installer makes one skill that is yours, `gaca-preferences` (in the profile's `gaca-local`
+folder, created once and never overwritten), with a heading per GACA skill. Every GACA skill reads its own heading first,
+and the agent is told to write your requests there ("be quieter about receipts"). If an agent edits a GACA skill anyway,
+`gaca-api skills status --diff` shows what changed and `gaca-api skills restore` puts GACA's version back and keeps a copy
+of the edit (in `~/.hermes/gaca-skill-edits/`) so you can move what you wanted into your preferences. `gaca-api doctor`
+points this out too.
+
 **The heartbeat.** Once a phone is paired, the installer also schedules a Hermes cron job named `gaca-heartbeat` on
 the default profile (every 30 minutes). Most runs end in silence. It never needs write access to anything: it only
 suggests.

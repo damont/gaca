@@ -19,6 +19,8 @@ metadata:
 
 # Reminders
 
+> **GACA manages this skill and replaces it when GACA is upgraded, so do not edit it.** This person's own choices for it (what to watch, what to skip, how loud to be) belong in the `gaca-preferences` skill, under the heading `gaca-reminders`. Read that section before you act, and write new choices there.
+
 ## What this is for
 
 The user wants to hand you a thing to remember and not think about it again. GACA keeps it. When it is due, GACA raises an ordinary alert on their phone (with a push) and they close it like any other. You do not schedule anything, keep a note in memory, or create a cron job: that is exactly what this replaces.

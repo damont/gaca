@@ -109,3 +109,31 @@ def test_settings_find_the_repos_env_from_any_directory():
 
     first = Path(Settings.model_config["env_file"][0])
     assert first.is_absolute() and first.name == ".env" and first.parent == Path(__file__).resolve().parents[2]
+
+
+def test_skills_status_and_restore(tmp_path, capsys, monkeypatch):
+    from gaca_api import cli
+    from gaca_api.provisioning import skill_sync
+
+    home = tmp_path / "hermes"
+    (home / "skills").mkdir(parents=True)
+    (home / ".env").write_text("")
+    source = tmp_path / "src"
+    (source / "alpha").mkdir(parents=True)
+    (source / "alpha" / "SKILL.md").write_text("alpha v1")
+    monkeypatch.setattr(skill_sync, "default_source", lambda: source)
+    skill_sync.sync(source, home / "skills", default_profile=True)
+
+    assert cli.main(["skills", "status", "--hermes-home", str(home)]) == 0
+    assert "No GACA skill file has been edited" in capsys.readouterr().out
+
+    (home / "skills" / "gaca" / "alpha" / "SKILL.md").write_text("alpha edited")
+    assert cli.main(["skills", "status", "--hermes-home", str(home), "--diff"]) == 0
+    out = capsys.readouterr().out
+    assert "alpha/SKILL.md" in out and "+alpha edited" in out and "gaca-preferences" in out
+
+    assert cli.main(["skills", "restore", "--hermes-home", str(home)]) == 0
+    assert "restored alpha/SKILL.md" in capsys.readouterr().out
+    assert (home / "skills" / "gaca" / "alpha" / "SKILL.md").read_text() == "alpha v1"
+    kept = list((home / "gaca-skill-edits").glob("*/default/alpha/SKILL.md"))
+    assert len(kept) == 1 and kept[0].read_text() == "alpha edited"

@@ -262,3 +262,69 @@ def test_installing_across_profiles_gives_the_heartbeat_to_default_and_the_soul_
     assert not (home / "profiles" / "toolshed" / "skills" / "gaca" / "gaca-heartbeat").exists()
     for directory in (home, home / "profiles" / "toolshed"):
         assert soul_block.BLOCK in (directory / "SOUL.md").read_text()
+
+
+# -- keeping a person's choices out of the managed skills ------------------------------------------
+
+
+def test_the_preferences_skill_is_made_once_and_never_overwritten(tmp_path, skills):
+    src = make_source(tmp_path)
+    assert skill_sync.ensure_preferences(skills, src) is True
+    target = skills / "gaca-local" / "gaca-preferences" / "SKILL.md"
+    text = target.read_text()
+    assert text.startswith("---\nname: gaca-preferences\n")
+    assert "## alpha" in text and "## beta" in text  # one heading per GACA skill
+    target.write_text("mine")
+    assert skill_sync.ensure_preferences(skills, src) is False
+    assert target.read_text() == "mine"
+
+
+def test_sync_never_touches_the_preferences_folder(tmp_path, skills):
+    src = make_source(tmp_path)
+    skill_sync.ensure_preferences(skills, src)
+    sync(src, skills)
+    sync(src, skills)
+    assert (skills / "gaca-local" / "gaca-preferences" / "SKILL.md").exists()
+    assert not (skills / "gaca" / "gaca-preferences").exists()
+
+
+def test_edits_lists_only_files_changed_after_install(tmp_path, skills):
+    src = make_source(tmp_path)
+    sync(src, skills)
+    assert skill_sync.edits(src, skills) == []
+    (skills / "gaca" / "alpha" / "SKILL.md").write_text("alpha, loosened by an agent")
+    (src / "beta" / "SKILL.md").write_text("beta v2")  # upstream moved on, untouched locally: not an edit
+    found = skill_sync.edits(src, skills)
+    assert [(e.relative, e.local, e.upstream) for e in found] == [("alpha/SKILL.md", b"alpha, loosened by an agent", b"alpha v1")]
+
+
+def test_restore_puts_gacas_version_back_and_keeps_the_edit(tmp_path, skills):
+    src = make_source(tmp_path)
+    sync(src, skills)
+    path = skills / "gaca" / "alpha" / "SKILL.md"
+    path.write_text("edited")
+    keep = tmp_path / "kept"
+    assert skill_sync.restore(src, skills, keep) == ["alpha/SKILL.md"]
+    assert path.read_text() == "alpha v1"
+    assert (keep / "alpha" / "SKILL.md").read_text() == "edited"
+    assert skill_sync.edits(src, skills) == []
+    (src / "alpha" / "SKILL.md").write_text("alpha v2")  # and it receives updates again
+    assert sync(src, skills).updated == ["alpha/SKILL.md"]
+
+
+def test_restore_can_be_limited_to_named_skills(tmp_path, skills):
+    src = make_source(tmp_path)
+    sync(src, skills)
+    (skills / "gaca" / "alpha" / "SKILL.md").write_text("a edit")
+    (skills / "gaca" / "beta" / "SKILL.md").write_text("b edit")
+    assert skill_sync.restore(src, skills, tmp_path / "kept", only={"beta"}) == ["beta/SKILL.md"]
+    assert (skills / "gaca" / "alpha" / "SKILL.md").read_text() == "a edit"
+
+
+def test_the_shipped_skills_point_agents_at_the_preferences_skill():
+    from gaca_api.provisioning import soul_block
+
+    assert "gaca-preferences" in soul_block.TEXT
+    for skill in REPO_SKILLS.iterdir():
+        if (skill / "SKILL.md").is_file():
+            assert "gaca-preferences" in (skill / "SKILL.md").read_text(), skill.name

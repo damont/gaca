@@ -19,6 +19,8 @@ metadata:
 
 # Alerts via GACA
 
+> **GACA manages this skill and replaces it when GACA is upgraded, so do not edit it.** This person's own choices for it (what to watch, what to skip, how loud to be) belong in the `gaca-preferences` skill, under the heading `gaca-alerts`. Read that section before you act, and write new choices there.
+
 ## Overview
 
 GACA is the durable attention and triage channel for the operator. Post an alert when the operator should see something away from the current chat, and whenever an operation is blocked pending the operator's permission. The alert complements the current conversation; it does not prove that the operator has seen or approved anything.
