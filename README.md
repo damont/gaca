@@ -221,7 +221,10 @@ folder, created once and never overwritten), with a heading per GACA skill. Ever
 and the agent is told to write your requests there ("be quieter about receipts"). If an agent edits a GACA skill anyway,
 `gaca-api skills status --diff` shows what changed and `gaca-api skills restore` puts GACA's version back and keeps a copy
 of the edit (in `~/.hermes/gaca-skill-edits/`) so you can move what you wanted into your preferences. `gaca-api doctor`
-points this out too.
+points this out too, and so does the heartbeat: every run it asks GACA to look, and an edited skill raises one alert
+(no model involved) with two buttons: *Move my changes to preferences* (your agent turns the edit into preference lines,
+then restores GACA's version) and *Restore GACA's version*. Closing the alert keeps the edit as it is, and the same edit
+is never raised twice.
 
 **The heartbeat.** Once a phone is paired, the installer also schedules a Hermes cron job named `gaca-heartbeat` on
 the default profile (every 30 minutes). Most runs end in silence. It never needs write access to anything: it only

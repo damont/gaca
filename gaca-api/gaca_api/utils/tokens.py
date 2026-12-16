@@ -44,8 +44,9 @@ SCOPE_RULES: dict[str, list[tuple[str, str]]] = {
     # The agent keeps the owner's reminders (docs/reminders.md): make, list, reschedule, cancel, and the
     # heartbeat's `fire-due`. They are the owner's own, so nothing here needs the app.
     "reminders": [("*", r"/api/reminders(/.*)?")],
-    # Read-only on purpose: the heartbeat may learn its limits but never change them.
-    "heartbeat": [("GET", r"/api/heartbeat/settings")],
+    # The heartbeat may learn its limits but never change them. Its other call, the skill-drift check, only ever
+    # raises alerts about files on this server.
+    "heartbeat": [("GET", r"/api/heartbeat/settings"), ("POST", r"/api/heartbeat/skill-drift")],
 }
 SCOPES = tuple(SCOPE_RULES)
 # What a token gets when nobody says otherwise (`gaca-api token create`, `hermes connect`): every
