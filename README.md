@@ -235,6 +235,13 @@ suggests.
   "pause until". The agent's token can read them but not change them, so it cannot raise its own cap. If GACA cannot
   supply them (an older server, or a token minted before the `heartbeat` scope existed: `gaca-api hermes connect
   --rotate` fixes that) the skill uses local defaults and still works.
+- **What is normal for you** (`GET /api/profile`; `gaca-api profile list|forget|vips`). Your profile holds *known
+  activity* ("my own Robinhood trades", "Chase scheduled payments") and *VIP senders*. New mail that matches a known
+  activity's sender or subject is left out before the model is even woken, so routine mail costs no tokens; entries
+  without a sender or subject are read by the model as guidance. Subjects that look like account security (a new
+  sign-in, a password reset, a code) are never skipped by a rule. The agent can read the profile and add an entry (at
+  your request, or through an alert's "Treat this as normal from now on" button), but it cannot delete entries or change
+  the VIP list; only you can, and every entry says who added it.
 - **The quiet log.** Each run ends by saying what it looked at and what it passed over and why. GACA's existing
   automation run history (`GET /api/crew/{name}/automations/{job_id}/runs`) already carries that as the run's summary,
   so there is no separate log to manage.
