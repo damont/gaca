@@ -123,8 +123,10 @@ def _parser() -> argparse.ArgumentParser:
     status = skills.add_parser("status", help="list GACA skill files that were edited after GACA installed them (they stop receiving updates)")
     status.add_argument("--hermes-home", default=None, help="default: GACA_HERMES_HOME or ~/.hermes")
     status.add_argument("--diff", action="store_true", help="show what changed")
+    status.add_argument("--profile", default=None, help="only this Hermes profile")
     restore = skills.add_parser("restore", help="put GACA's version back over edited skill files, keeping a copy of each edit")
     restore.add_argument("skill", nargs="*", help="only these skills (default: every edited one)")
+    restore.add_argument("--profile", default=None, help="only this Hermes profile")
     restore.add_argument("--hermes-home", default=None, help="default: GACA_HERMES_HOME or ~/.hermes")
     return parser
 
@@ -143,6 +145,8 @@ def _skills(args) -> int:
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     any_edited = False
     for profile, env_path in hermes_connect.profile_env_paths(home).items():
+        if args.profile and profile != args.profile:
+            continue
         skills_dir = env_path.parent / "skills"
         try:
             if args.skills_command == "status":

@@ -137,3 +137,28 @@ def test_skills_status_and_restore(tmp_path, capsys, monkeypatch):
     assert (home / "skills" / "gaca" / "alpha" / "SKILL.md").read_text() == "alpha v1"
     kept = list((home / "gaca-skill-edits").glob("*/default/alpha/SKILL.md"))
     assert len(kept) == 1 and kept[0].read_text() == "alpha edited"
+
+
+def test_skills_status_and_restore_can_be_limited_to_one_profile(tmp_path, capsys, monkeypatch):
+    from gaca_api import cli
+    from gaca_api.provisioning import skill_sync
+
+    home = tmp_path / "hermes"
+    (home / "profiles" / "toolshed" / "skills").mkdir(parents=True)
+    (home / "skills").mkdir()
+    (home / ".env").write_text("")
+    (home / "profiles" / "toolshed" / ".env").write_text("")
+    source = tmp_path / "src"
+    (source / "alpha").mkdir(parents=True)
+    (source / "alpha" / "SKILL.md").write_text("alpha v1")
+    monkeypatch.setattr(skill_sync, "default_source", lambda: source)
+    for skills, default in ((home / "skills", True), (home / "profiles" / "toolshed" / "skills", False)):
+        skill_sync.sync(source, skills, default_profile=default)
+        (skills / "gaca" / "alpha" / "SKILL.md").write_text("edited")
+
+    assert cli.main(["skills", "status", "--hermes-home", str(home), "--profile", "toolshed"]) == 0
+    out = capsys.readouterr().out
+    assert "toolshed" in out and "default " not in out
+    assert cli.main(["skills", "restore", "alpha", "--hermes-home", str(home), "--profile", "toolshed"]) == 0
+    assert (home / "profiles" / "toolshed" / "skills" / "gaca" / "alpha" / "SKILL.md").read_text() == "alpha v1"
+    assert (home / "skills" / "gaca" / "alpha" / "SKILL.md").read_text() == "edited"  # the other profile untouched

@@ -9,6 +9,7 @@ memory of what the user did with earlier alerts. Deciding what is worth saying i
   prerun                        what the cron job's pre-run script calls (see below): reminders, gate, a cheap
                                 look for new mail and the context, without the model. Ends with the wake line.
   reminders                     fire the user's due reminders (GACA raises the alerts). Always the first step, before gate.
+  skill-drift                   ask GACA to alert about GACA skills an agent edited in place (the pre-run does this every run).
   gate                          should this run happen? prints {"run": bool, "reason": ...}.
                                 Counts the run. If "run" is false, stop and reply [SILENT].
   context [--days N]            what you already told the user lately and what they did with it
@@ -332,6 +333,7 @@ def cmd_prerun(_args) -> int:
         print(buffer.getvalue().strip())
     except SystemExit:
         print("reminders: skipped (error)")
+    cmd_skill_drift(None)
 
     decision = gate_decision(count=False)
     if not decision["run"]:
@@ -415,6 +417,27 @@ def cmd_reminders(_args) -> int:
     fired = [r.get("text", "?") for r in (body or {}).get("fired", []) if isinstance(r, dict)]
     print(json.dumps({"fired": len(fired), "texts": [t[:80] for t in fired[:10]],
                       "held": (body or {}).get("held", 0), "expired": (body or {}).get("expired", 0)}))
+    return 0
+
+
+def cmd_skill_drift(_args) -> int:
+    """Ask GACA to look for GACA skills an agent has edited in place, and raise an alert for each new
+    edit (its buttons move the change into the gaca-preferences skill, or restore GACA's version). GACA
+    does the looking and the alerting; this only asks. Silent when there is nothing to say, and it
+    never fails the run: an older GACA, a token that cannot ask, or no answer is skipped quietly."""
+    value = os.environ.get("GACA_API_TOKEN", "").strip()
+    if not value or "\n" in value or "\r" in value:
+        return 0
+    req = urllib.request.Request(f"{GACA_BASE}/api/heartbeat/skill-drift", data=b"{}", method="POST", headers={
+        "Accept": "application/json", "Content-Type": "application/json", "User-Agent": USER_AGENT,
+        "Authorization": f"Bearer {value}"})
+    try:
+        with urllib.request.build_opener(NoRedirects).open(req, timeout=30) as response:
+            body = json.loads(response.read().decode("utf-8", errors="replace"))
+    except (urllib.error.URLError, OSError, ValueError):
+        return 0
+    if isinstance(body, dict) and body.get("raised"):
+        print(f"skill-drift: raised {body['raised']} alert(s) about edited GACA skills")
     return 0
 
 
@@ -573,6 +596,7 @@ def main() -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("prerun", help="the cron job's pre-run: reminders, gate, new mail, context; ends with the wake line")
     sub.add_parser("reminders", help="fire the user's due reminders (first step of every run)")
+    sub.add_parser("skill-drift", help="alert about GACA skills an agent edited in place")
     sub.add_parser("gate", help="should this run happen?")
     context = sub.add_parser("context", help="what you told the user lately and how they reacted")
     context.add_argument("--days", type=int)
@@ -583,7 +607,7 @@ def main() -> int:
     config = sub.add_parser("config", help="show or change the budget settings")
     config.add_argument("--set", action="append", metavar="key=value")
     args = parser.parse_args()
-    return {"prerun": cmd_prerun, "reminders": cmd_reminders, "gate": cmd_gate, "context": cmd_context, "alert": cmd_alert,
+    return {"prerun": cmd_prerun, "reminders": cmd_reminders, "skill-drift": cmd_skill_drift, "gate": cmd_gate, "context": cmd_context, "alert": cmd_alert,
             "done": cmd_done, "config": cmd_config}[args.command](args)
 
 
