@@ -19,6 +19,8 @@ metadata:
 
 # Artifacts
 
+> **GACA manages this skill and replaces it when GACA is upgraded, so do not edit it.** This person's own choices for it (what to watch, what to skip, how loud to be) belong in the `gaca-preferences` skill, under the heading `gaca-artifacts`. Read that section before you act, and write new choices there.
+
 An **artifact** is an HTML page you write that opens inside the user's GACA app, plus the data it keeps. The user finds it in the app's **Artifacts** tab, or taps a chip in a chat or alert. The page is only a *view*: everything it remembers is stored in GACA, so the user's entries survive, you can read and change the same data while the page is closed, and you can rewrite the page without losing anything.
 
 Helper: `python3 ${HERMES_SKILL_DIR}/scripts/artifacts.py <command>` (run it with no arguments for the full list). It reads the token from the environment and never prints it. **Pass everything as plain arguments or files** — don't pipe, heredoc or `-c` anything into it (unattended runs block that). To publish, write the page to a file first with your file tool, then pass `--html-file`.

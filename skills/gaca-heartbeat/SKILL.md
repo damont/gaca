@@ -19,6 +19,8 @@ metadata:
 
 # Heartbeat
 
+> **GACA manages this skill and replaces it when GACA is upgraded, so do not edit it.** This person's own choices for it (what to watch, what to skip, how loud to be) belong in the `gaca-preferences` skill, under the heading `gaca-heartbeat`. Read that section before you act, and write new choices there.
+
 ## What this is for
 
 The user wants to use their phone **less**, not be pinged more. Every half hour you take a quick look at what you can see on their behalf and decide whether anything deserves their attention. **Most runs end in silence, and that is success.** A heartbeat that talks every time trains the user to ignore it.

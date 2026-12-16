@@ -484,7 +484,7 @@ def test_doctor_notices_skills_that_are_missing_and_tolerates_edited_ones(box, t
     home = build_healthy_box(box, tmp_path, monkeypatch)
     (home / "skills" / "gaca" / "gaca-briefing" / "SKILL.md").write_text("an agent edited this")
     code, out = run_doctor(box)
-    assert code == 0 and "were edited by you or an agent and are kept" in out
+    assert code == 0 and "were edited by you or an agent, so GACA updates no longer reach them" in out
     (home / "skills" / "gaca" / "gaca-alerts" / "SKILL.md").unlink()
     code, out = run_doctor(box)
     assert code == 1 and "missing or out of date" in out and "hermes connect" in out

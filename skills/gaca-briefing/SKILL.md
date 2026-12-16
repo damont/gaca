@@ -19,6 +19,8 @@ metadata:
 
 # Daily briefing
 
+> **GACA manages this skill and replaces it when GACA is upgraded, so do not edit it.** This person's own choices for it (what to watch, what to skip, how loud to be) belong in the `gaca-preferences` skill, under the heading `gaca-briefing`. Read that section before you act, and write new choices there.
+
 ## What this produces
 
 One day's briefing in GACA (the app's **Today** tab), made of independent **sections**, each posted on its own and safe to re-post (a re-post replaces that section), plus a 1–3 sentence **summary** of what matters today. Then a "Daily briefing ready" alert so the user knows it is done.

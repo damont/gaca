@@ -398,7 +398,8 @@ def doctor(shell: Shell, say: Say, name: str, paths: Paths) -> int:
         if plan.written or plan.updated or plan.removed:
             report.problem(f"GACA skills in Hermes profile {profile!r} are missing or out of date", ["run `gaca-api hermes connect`"])
         elif plan.left_alone:
-            report.note(f"GACA skills in {profile!r}: {len(plan.left_alone)} file(s) were edited by you or an agent and are kept")
+            report.note(f"GACA skills in {profile!r}: {len(plan.left_alone)} file(s) were edited by you or an agent, so GACA updates no longer reach them. "
+                        "`gaca-api skills status` shows what changed; `gaca-api skills restore` puts GACA's version back and keeps a copy")
         else:
             report.ok(f"GACA skills are up to date in Hermes profile {profile!r}")
 

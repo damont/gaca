@@ -579,6 +579,7 @@ class LocalHermes:
                 skill_sync.sync, self._skills_source, directory / "skills", create_skills_dir=True
             )
             await asyncio.to_thread(soul_block.apply, directory)
+            await asyncio.to_thread(skill_sync.ensure_preferences, directory / "skills", self._skills_source)
         except (skill_sync.SkillSyncError, soul_block.SoulBlockError) as error:
             raise LocalError(f"installing skills into {name!r} failed: {error}") from error
 

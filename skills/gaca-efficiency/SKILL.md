@@ -14,6 +14,8 @@ metadata:
 
 # Efficiency
 
+> **GACA manages this skill and replaces it when GACA is upgraded, so do not edit it.** This person's own choices for it (what to watch, what to skip, how loud to be) belong in the `gaca-preferences` skill, under the heading `gaca-efficiency`. Read that section before you act, and write new choices there.
+
 ## What this is for
 
 Once a week GACA reads how many model tokens each scheduled job used and posts one alert with a button per suggestion. When the user taps one, you are asked to do it. The point is to spend fewer tokens on **the same work**: the user must not notice any difference in what their jobs do, except that they cost less.
