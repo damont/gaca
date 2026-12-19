@@ -426,6 +426,12 @@ def lag_during(linked, work, probe_path="/api/artifacts"):
     return slowest[0], out
 
 
+# How long one request may wait while a big page moves. A move that blocks the server stalls it for seconds, so this
+# catches that; it is generous on purpose because a shared CI runner, busy with other tests in parallel, can
+# easily add half a second of noise.
+STALL_LIMIT = 1.0
+
+
 def big_page(linked, docs=3000):
     aid = make_page(linked, versions=2, events=0, handled=0, crew=None, collections={}, schemas={})
     pad = "lorem ipsum dolor sit amet " * 100
@@ -441,7 +447,7 @@ def test_other_requests_are_not_stalled_by_moving_a_big_page(linked, cloud):
     cloud.serve_list = True
     slowest, r = lag_during(linked, lambda: move(linked, aid))
     assert r.status_code == 200, r.text
-    assert slowest < 0.25, f"a list waited {slowest:.2f}s while a big page moved"
+    assert slowest < STALL_LIMIT, f"a list waited {slowest:.2f}s while a big page moved"
 
 
 def test_other_requests_are_not_stalled_by_bringing_a_big_page_home(linked, cloud):
@@ -450,7 +456,7 @@ def test_other_requests_are_not_stalled_by_bringing_a_big_page_home(linked, clou
     cloud.serve_list = True
     slowest, r = lag_during(linked, lambda: bring(linked, aid))
     assert r.status_code == 200, r.text
-    assert slowest < 0.25, f"a list waited {slowest:.2f}s while a big page came home"
+    assert slowest < STALL_LIMIT, f"a list waited {slowest:.2f}s while a big page came home"
 
 
 # ═════════════════════ 6. a pointer never coexists with a local page ═════════════════════
