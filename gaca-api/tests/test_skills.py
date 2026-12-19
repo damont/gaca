@@ -119,7 +119,7 @@ class Recorder(BaseHTTPRequestHandler):
 def gaca():
     Recorder.log, Recorder.status, Recorder.briefing = [], 200, None
     server = HTTPServer(("127.0.0.1", 0), Recorder)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
 
     def run(*args, stdin="", env=None, check=True):
         full_env = {"PATH": os.environ["PATH"], "GACA_BASE_URL": f"http://127.0.0.1:{server.server_port}",

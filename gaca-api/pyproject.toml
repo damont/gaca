@@ -33,11 +33,15 @@ gaca-api = "gaca_api.cli:main"
 [dependency-groups]
 dev = [
     "pytest>=8",
+    "pytest-xdist>=3",  # the suite runs in parallel (see addopts): about 3x faster
 ]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+# Each test builds its own app and database, so tests do not share state and run well in parallel.
+# `-n 0` runs them in one process (handy with a debugger).
+addopts = "-n auto --maxprocesses=4"
 
 # We now DO declare a build-system. Packaging the app with Nix (uv2nix) needs a
 # real, installable artifact — a wheel — not just a "virtual" project whose code

@@ -58,7 +58,7 @@ class Fake(BaseHTTPRequestHandler):
 def beat(tmp_path):
     Fake.alerts, Fake.posted, Fake.settings, Fake.settings_status, Fake.profile = [], [], None, 200, None
     server = HTTPServer(("127.0.0.1", 0), Fake)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
 
     def run(*args, at="2026-10-31T12:00:00+00:00", stdin="", check=True, env_extra=None):
         env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path), "HERMES_HOME": str(tmp_path / "hermes"),
