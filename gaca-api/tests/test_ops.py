@@ -616,11 +616,17 @@ def test_doctor_reports_what_the_agent_can_and_cannot_reach(box, tmp_path, monke
     home = build_healthy_box(box, tmp_path, monkeypatch)
     code, out = run_doctor(box)
     assert code == 0  # missing senses are notes, never problems
-    assert "no Google sign-in found" in out and "google-workspace" in out and "no provider set in Hermes" in out
-    (home / "google_token.json").write_text("{}")
+    assert "no Google sign-in found (the agent may reach them another way)" in out and "no provider set in Hermes" in out
     (home / "config.yaml").write_text("model:\n  name: x\nweb:\n  backend: tavily\n  other: 1\nagent:\n  backend: local\n")
+    scopes = lambda *s: (home / "google_token.json").write_text(json.dumps({"scopes": [f"https://www.googleapis.com/auth/{x}" for x in s]}))  # noqa: E731
+    scopes("gmail.readonly", "drive.readonly")
     code, out = run_doctor(box)
-    assert code == 0 and "Google is connected" in out and "web search: tavily" in out
+    assert code == 0 and "web search: tavily" in out
+    assert "mail (Google): the agent can read it but not change it" in out and "gmail.modify" in out
+    assert "calendar (Google): signed in without calendar access" in out
+    scopes("gmail.modify", "calendar")
+    code, out = run_doctor(box)
+    assert "can read it and tidy it" in out and "calendar (Google): the agent can see it" in out
 
 
 def test_a_local_or_missing_web_backend_is_not_a_search_provider(tmp_path):

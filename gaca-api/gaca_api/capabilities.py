@@ -1,5 +1,11 @@
 """What this box's Hermes can actually do for the person: mail and calendar, web search, code tools.
 
+GACA does not care which mail, calendar or search provider the person uses, and nothing here prefers one. The
+agent can reach mail and calendars any way it likes (a Google sign-in, IMAP, a calendar the person built). What
+GACA can see from outside is limited to the integrations it can recognise, today Google's saved sign-in, so
+"not found" here means "not found by GACA", never "not available": `gaca-setup` has the agent say what it
+can reach itself.
+
 `gaca-api doctor` shows it, and the `gaca-setup` skill asks the agent to check the same things against its own
 tools. Nothing here is a problem when missing: these are the optional senses GACA's skills use when they are
 there (gaca-heartbeat reads mail, gaca-briefing searches the web, the development playbook uses git). Each
@@ -7,6 +13,7 @@ line says what the missing one costs and how to add it, in words rather than a t
 """
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,9 +29,21 @@ class Capability:
     missing: str = ""  # what it means if absent, and the one-line way to add it
 
 
-def _google(home: Path) -> bool:
-    """A Google sign-in the google-workspace skill saved (Gmail, Calendar, Drive share one token)."""
-    return any((p / "google_token.json").is_file() for p in (home, *sorted((home / "profiles").glob("*"))))
+def _google_scopes(home: Path) -> set[str] | None:
+    """The permissions the google-workspace skill's saved sign-in holds, or None if there is no sign-in."""
+    scopes: set[str] | None = None
+    for base in (home, *sorted((home / "profiles").glob("*"))):
+        path = base / "google_token.json"
+        if not path.is_file():
+            continue
+        scopes = scopes or set()
+        try:
+            data = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        granted = data.get("scopes") or data.get("scope") or []
+        scopes.update(granted.split() if isinstance(granted, str) else granted)
+    return scopes
 
 
 def _web_backend(home: Path) -> str | None:
@@ -41,11 +60,25 @@ def _web_backend(home: Path) -> str | None:
 
 def detect(shell: Shell, home: Path) -> list[Capability]:
     found: list[Capability] = []
-    if _google(home):
-        found.append(Capability("mail_calendar", True, "mail and calendar: Google is connected, so the agent can read mail and see your calendar"))
+    scopes = _google_scopes(home)
+    if scopes is None:
+        found.append(Capability("mail", False, "mail and calendar: no Google sign-in found (the agent may reach them another way)",
+                                "GACA only recognises Google's sign-in from here; ask your agent what mail and calendar it can reach, or run the gaca-setup skill"))
     else:
-        found.append(Capability("mail_calendar", False, "mail and calendar: no Google sign-in found",
-                                "without one the agent can't watch mail or the calendar; ask your agent to set up the google-workspace skill"))
+        has = lambda *needles: any(n in scope for scope in scopes for n in needles)  # noqa: E731
+        if has("gmail.modify", "mail.google.com"):
+            found.append(Capability("mail", True, "mail (Google): the agent can read it and tidy it (move to Trash, never delete for good)"))
+        elif has("gmail"):
+            found.append(Capability("mail", True, "mail (Google): the agent can read it but not change it",
+                                    "to let it clear clutter into Trash, sign Google in again with the gmail.modify permission (gaca-mail explains)"))
+        else:
+            found.append(Capability("mail", False, "mail: Google is signed in but without Gmail access",
+                                    "sign Google in again and allow Gmail (read-only is enough to start)"))
+        if has("calendar"):
+            found.append(Capability("calendar", True, "calendar (Google): the agent can see it"))
+        else:
+            found.append(Capability("calendar", False, "calendar (Google): signed in without calendar access",
+                                    "fine if your calendar is somewhere else; otherwise sign Google in again and allow Calendar"))
     backend = _web_backend(home)
     if backend:
         found.append(Capability("web_search", True, f"web search: {backend}"))

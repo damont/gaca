@@ -411,7 +411,12 @@ def doctor(shell: Shell, say: Say, name: str, paths: Paths) -> int:
                        ["re-run ./install.sh (it installs Chromium)"])
 
     for cap in capabilities.detect(shell, home):
-        report.ok(cap.what) if cap.found else report.note(cap.what, [cap.missing])
+        if cap.found:
+            report.ok(cap.what)
+            if cap.missing:
+                report.note(cap.missing)
+        else:
+            report.note(cap.what, [cap.missing])
 
     env = push_mod.read_env(paths.env_file)
     for label, line in (("Android", push_mod.describe_android(env)), ("iPhone", push_mod.describe_ios(env))):

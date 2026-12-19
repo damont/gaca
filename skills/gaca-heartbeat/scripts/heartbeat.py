@@ -12,6 +12,8 @@ memory of what the user did with earlier alerts. Deciding what is worth saying i
   skill-drift                   ask GACA to alert about GACA skills an agent edited in place (the pre-run does this every run).
   known-activity list|add       what the person says is normal ("my own Robinhood trades"): list it, or add one with
                                 --text and optionally --sender / --subject-contains so matching mail never wakes the model.
+  mail-source show|set|clear|test  how the pre-run reads recent mail, whatever the provider: `set -- <command>` where the
+                                command prints [{"id","from","subject"}] as JSON, newest first. Default: the google-workspace helper.
   people list|add|remove        the people whose mail always deserves a look. You keep this list yourself (nobody
                                 curates it by hand): add with --sender and --reason, remove by id.
   gate                          should this run happen? prints {"run": bool, "reason": ...}.
@@ -283,20 +285,37 @@ def mail_helper() -> Path | None:
     return None
 
 
+def mail_source_file() -> Path:
+    return Path(os.environ.get("HERMES_HOME", "~/.hermes")).expanduser() / "gaca-heartbeat" / "mail-source.json"
+
+
+def configured_mail_source() -> list[str] | None:
+    """The command the person's agent registered for reading recent mail, if any (see `mail-source`)."""
+    try:
+        command = json.loads(mail_source_file().read_text()).get("command")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return [str(part) for part in command] if isinstance(command, list) and command else None
+
+
 def recent_mail() -> list[dict] | None:
     """The newest messages as [{"id", "from", "subject"}], or None when mail can't be read cheaply
-    (no helper, an error, a timeout). None always means "wake the model": never skip on a guess."""
+    (no source, an error, a timeout). None always means "wake the model": never skip on a guess.
+    The source is whatever the person's agent registered with `mail-source set` (any provider), else the
+    google-workspace helper if this profile has it."""
     if os.environ.get("GACA_HEARTBEAT_MAIL_JSON") is not None:  # tests only
         raw = os.environ["GACA_HEARTBEAT_MAIL_JSON"]
         return None if raw == "unavailable" else json.loads(raw)
-    helper = mail_helper()
-    if helper is None:
-        return None
+    command = configured_mail_source()
+    if command is None:
+        helper = mail_helper()
+        if helper is None:
+            return None
+        command = [sys.executable, str(helper), "gmail", "search", MAIL_LOOKBACK, "--max", str(MAIL_MAX)]
     import subprocess
 
     try:
-        done = subprocess.run([sys.executable, str(helper), "gmail", "search", MAIL_LOOKBACK, "--max", str(MAIL_MAX)],
-                              capture_output=True, text=True, timeout=45)
+        done = subprocess.run(command, capture_output=True, text=True, timeout=45)
     except (OSError, subprocess.SubprocessError):
         return None
     if done.returncode != 0:
@@ -541,6 +560,35 @@ def cmd_known_activity(args) -> int:
     return 0
 
 
+def cmd_mail_source(args) -> int:
+    """`mail-source show|clear|set -- <command...>`: tell the heartbeat how to read recent mail, whatever the provider."""
+    path = mail_source_file()
+    if args.action == "clear":
+        path.unlink(missing_ok=True)
+        print("cleared")
+        return 0
+    if args.action == "set":
+        command = [c for c in args.source_command if c != "--"]
+        if not command:
+            die("mail-source set needs the command after `--`: it must print a JSON list of recent mail, "
+                '[{"id": "...", "from": "...", "subject": "..."}], newest first')
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"command": command}))
+        print("saved; test it with: mail-source test")
+        return 0
+    command = configured_mail_source()
+    if args.action == "show":
+        print(json.dumps(command) if command else "(none: the google-workspace helper is used if this profile has it)")
+        return 0
+    mail = recent_mail()
+    if mail is None:
+        die("no mail source answered with a JSON list of mail", 1)
+    print(f"{len(mail)} recent message(s)")
+    for m in mail[:5]:
+        print(f"  {m['from']} | {m['subject']}")
+    return 0
+
+
 def cmd_skill_drift(_args) -> int:
     """Ask GACA to look for GACA skills an agent has edited in place, and raise an alert for each new
     edit (its buttons move the change into the gaca-preferences skill, or restore GACA's version). GACA
@@ -718,6 +766,9 @@ def main() -> int:
     sub.add_parser("prerun", help="the cron job's pre-run: reminders, gate, new mail, context; ends with the wake line")
     sub.add_parser("reminders", help="fire the user's due reminders (first step of every run)")
     sub.add_parser("skill-drift", help="alert about GACA skills an agent edited in place")
+    source = sub.add_parser("mail-source", help="how the pre-run reads recent mail (any provider)")
+    source.add_argument("action", choices=["show", "set", "clear", "test"])
+    source.add_argument("source_command", nargs=argparse.REMAINDER, help="for set: the command, after --")
     known = sub.add_parser("known-activity", help="list what the person says is normal, or add one")
     known.add_argument("action", choices=["list", "add"])
     known.add_argument("--text", help="what is normal, in plain words")
@@ -738,7 +789,7 @@ def main() -> int:
     config = sub.add_parser("config", help="show or change the budget settings")
     config.add_argument("--set", action="append", metavar="key=value")
     args = parser.parse_args()
-    return {"prerun": cmd_prerun, "reminders": cmd_reminders, "skill-drift": cmd_skill_drift, "known-activity": cmd_known_activity, "people": cmd_people, "gate": cmd_gate, "context": cmd_context, "alert": cmd_alert,
+    return {"prerun": cmd_prerun, "reminders": cmd_reminders, "skill-drift": cmd_skill_drift, "known-activity": cmd_known_activity, "people": cmd_people, "mail-source": cmd_mail_source, "gate": cmd_gate, "context": cmd_context, "alert": cmd_alert,
             "done": cmd_done, "config": cmd_config}[args.command](args)
 
 
