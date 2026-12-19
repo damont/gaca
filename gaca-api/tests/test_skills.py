@@ -17,7 +17,7 @@ import pytest
 SKILLS = Path(__file__).resolve().parents[2] / "skills"
 # Skills that never call the GACA API (they work on the Hermes box itself), so need no token.
 NO_GACA_CALLS = {"gaca-efficiency"}
-EXPECTED = {"gaca", "gaca-alerts", "gaca-briefing", "gaca-artifacts", "gaca-heartbeat", "gaca-reminders", "gaca-efficiency", "gaca-setup"}
+EXPECTED = {"gaca", "gaca-alerts", "gaca-briefing", "gaca-artifacts", "gaca-heartbeat", "gaca-reminders", "gaca-efficiency", "gaca-setup", "gaca-mail"}
 
 
 def skill_dirs():

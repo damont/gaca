@@ -406,3 +406,19 @@ def test_known_activity_list_shows_the_rules(beat):
     Fake.profile = {"known_activity": [RULE], "important_people": []}
     out = beat("known-activity", "list").stdout
     assert "Trades I place myself on Robinhood" in out and "sender~robinhood.com" in out
+
+
+def test_a_registered_mail_source_is_used_and_can_be_tested(beat, tmp_path):
+    script = tmp_path / "mail.py"
+    script.write_text("import json; print(json.dumps([{'id': 'x1', 'from': 'Bob <b@example.com>', 'subject': 'Hello'}]))")
+    assert "saved" in beat("mail-source", "set", "--", sys.executable, str(script)).stdout
+    assert str(script) in beat("mail-source", "show").stdout
+    out = beat("mail-source", "test").stdout
+    assert "1 recent message(s)" in out and "Bob" in out and "Hello" in out
+    assert "cleared" in beat("mail-source", "clear").stdout
+    assert "none" in beat("mail-source", "show").stdout
+
+
+def test_a_broken_mail_source_fails_the_test_and_never_skips_the_model(beat, tmp_path):
+    beat("mail-source", "set", "--", sys.executable, "-c", "print('not json')")
+    assert beat("mail-source", "test", check=False).returncode != 0
