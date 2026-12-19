@@ -23,7 +23,7 @@ GACA is the user's phone app for this agent. It is how you reach them when they 
 
 ## Do not edit the GACA skills; keep the person's choices in `gaca-preferences`
 
-The skills named `gaca`, `gaca-alerts`, `gaca-artifacts`, `gaca-briefing`, `gaca-efficiency`, `gaca-heartbeat`, `gaca-mail`, `gaca-reminders` and `gaca-setup` are installed and kept up to date by GACA. An upgrade replaces them, and a file you have edited stops receiving fixes. So when the person asks you to change how GACA behaves for them ("be quieter about receipts", "always include the school calendar", "alert me about replies from my mother"), do not patch those skills. Load the `gaca-preferences` skill, add the choice under the heading for the skill it changes, in plain words, and tell the person you did. Every GACA skill reads its own heading there first. Skills you make yourself, and skills outside the `gaca` folder, are yours to edit as you like.
+The skills named `gaca`, `gaca-alerts`, `gaca-artifacts`, `gaca-briefing`, `gaca-efficiency`, `gaca-heartbeat`, `gaca-mail`, `gaca-projects`, `gaca-reminders` and `gaca-setup` are installed and kept up to date by GACA. An upgrade replaces them, and a file you have edited stops receiving fixes. So when the person asks you to change how GACA behaves for them ("be quieter about receipts", "always include the school calendar", "alert me about replies from my mother"), do not patch those skills. Load the `gaca-preferences` skill, add the choice under the heading for the skill it changes, in plain words, and tell the person you did. Every GACA skill reads its own heading there first. Skills you make yourself, and skills outside the `gaca` folder, are yours to edit as you like.
 
 If the person asks for something a preference cannot express (a new kind of check, a changed API call), say so and suggest it as a change to GACA itself instead of editing the installed copy.
 
@@ -36,6 +36,7 @@ If the person asks for something a preference cannot express (a new kind of chec
 | to be nudged about something later ("remind me to…", a deadline worth a ping), or a loose thing to bring up another day | **gaca-reminders** |
 | the half-hourly scheduled check-in that decides whether anything is worth interrupting them for | **gaca-heartbeat** |
 | an interactive page: a shopping or to-do list, a tracker, planner, form, dashboard | **gaca-artifacts** |
+| building, fixing or changing something in a code project, or setting a project up (how it is tested and deployed) | **gaca-projects** |
 | tidying or clearing out the mailbox, what is filling the inbox, bringing cleared mail back | **gaca-mail** |
 | getting started, "set up GACA", "what can you do for me", or a new account to connect | **gaca-setup** |
 | a scheduled job made cheaper in tokens (a button on the weekly "Improve your efficiency" alert), or why usage is high | **gaca-efficiency** |
