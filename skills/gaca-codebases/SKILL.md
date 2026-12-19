@@ -41,6 +41,24 @@ The same steps for every codebase, in this order:
 6. **Open a pull request** (`gh pr create`). Its description says what changed and why, what you tested, and what you did not or could not. Never push to the default branch directly.
 7. **Wait for the checks** (`gh pr checks --watch`, or look again later) and fix what fails. If a failure is not from your change, say so and what you found. Report back in a few lines with the pull request link: what changed, what passed, what is left.
 
+## The daily check
+
+Once a codebase has a file, offer to watch it: "Want me to check on this every morning and only tell you when something is wrong?". If they say yes, `codebases.py schedule` (default 8:00; `--at` takes any cron schedule) puts one daily job on this profile. Each profile watches its own list, so a scoped profile only looks at its own codebases. `unschedule` turns it off.
+
+The job has a pre-run that does the checking without the model, so a quiet morning costs no tokens. For every codebase on the list it asks: does each `[production] health` URL answer; did the tests pass on the default branch in GitHub Actions; are pull requests stuck or red; and what do the `[metrics]` numbers say, against their own recent history. It remembers what it has already reported. **You are woken only for something new**: a problem it has not told the person about, a problem that has cleared, a sharp drop in a number, or the weekly digest. The pre-run's output is already in front of you, so do not run `check` again.
+
+When you are woken:
+
+- **A NEW problem**: look before you alert. Read the log (`[production] logs`), the recent commits (`git log`), the failing run (`gh run view <id> --log-failed`) and find the likeliest cause. Then post one alert with **gaca-alerts**, using the `dedupe key` the pre-run printed, severity `error` for production down or tests failing on the default branch and `warn` for a stuck pull request or a falling number. The body says what is wrong, since when, and your best guess at why. Give buttons that each stand alone: "Open a pull request to fix it", "Revert <commit> in a pull request", and "This is expected". Do not fix or revert anything until they press one, and never merge.
+- **RECOVERED**: if the alert for it is still open, post a short update under the same key saying it came back. Otherwise say nothing.
+- **A metrics command that fails**: tell the person and offer to fix the command with them; the numbers are the point.
+- **The WEEKLY DIGEST**: one calm `info` alert, "Your codebases this week", in plain words: the numbers for each codebase and how they moved against the earlier days (users, traffic, anything else the command prints), and nothing about problems that are already alerted. No buttons.
+- **A note** (a codebase with no file, no way to read test results, `gh` not signed in): mention it once, in the digest, not as its own alert.
+
+### Numbers about users and traffic
+
+`[metrics] command` is any command that prints a JSON object of numbers, for example `{"users": 120, "requests_7d": 18400}`. It hides where they come from: an analytics service's API, a database query, a log count. Ask the person where they live and write a small script for it, kept in the codebase (or beside it) and referenced by the command. Keep its credentials in this profile's environment, never in the repo or in the file. Run it by hand once and show the person the output before relying on it.
+
 ## Never, unless the person says so for this change
 
 - Merge a pull request, release or deploy. Say it is ready and wait. When they say go, deploy exactly as `[deploy]` describes, then check `[production] health` and tell them the result, with the previous version so it can be rolled back.
