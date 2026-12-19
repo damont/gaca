@@ -257,7 +257,7 @@ def test_many_open_long_polls_do_not_starve_a_write(monkeypatch):
             self.wfile.write(body)
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Stub)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
     monkeypatch.setattr(settings, "cloud_allow_insecure_dev", True)
     monkeypatch.setattr(cloud_client, "transport_override", None)
 
@@ -539,7 +539,7 @@ def skill_server():
             self.wfile.write(body)
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), H)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
 
     def run(*args):
         env = {"PATH": os.environ["PATH"], "GACA_BASE_URL": f"http://127.0.0.1:{server.server_port}", "GACA_API_TOKEN": "tok",

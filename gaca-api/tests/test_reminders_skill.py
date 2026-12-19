@@ -47,7 +47,7 @@ class Fake(BaseHTTPRequestHandler):
 def gaca(tmp_path):
     Fake.seen, Fake.replies = [], {("GET", "/api/heartbeat/settings"): (200, {"timezone": "America/Chicago"})}
     server = HTTPServer(("127.0.0.1", 0), Fake)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
 
     def run(script, *args, env=None, stdin="", port=None):
         full = {"PATH": os.environ["PATH"], "HOME": str(tmp_path), "HERMES_HOME": str(tmp_path / "hermes"),
