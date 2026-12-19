@@ -1,10 +1,19 @@
 """Test-wide setup: the rate limiter keeps state between requests, so each test starts clean.
 Also `make_owner`, the way tests get the one owner record without going through pairing."""
-import pytest
+import os
 
-from gaca_api import security
-from gaca_api.db import users as users_db
-from gaca_api.models.user import UserDoc
+# The suite must give the same answer on any machine, so it pins the few settings a developer's own .env (or a
+# clean CI checkout with none) would otherwise decide. This runs before gaca_api is imported: the settings are read
+# once, at import, and a real environment variable beats the .env file.
+os.environ["GACA_AGENT_ENGINE"] = "hermes"
+os.environ["GACA_AGENT_ACCESS"] = "ssh"
+os.environ["GACA_FCM_CREDENTIALS_PATH"] = ""
+
+import pytest  # noqa: E402
+
+from gaca_api import security  # noqa: E402
+from gaca_api.db import users as users_db  # noqa: E402
+from gaca_api.models.user import UserDoc  # noqa: E402
 
 
 def _tree(root):
