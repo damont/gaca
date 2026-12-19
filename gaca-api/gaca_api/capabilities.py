@@ -86,11 +86,14 @@ def detect(shell: Shell, home: Path) -> list[Capability]:
         found.append(Capability("web_search", False, "web search: no provider set in Hermes",
                                 "briefings can't include news or weather lookups; set `web.backend` in Hermes's config.yaml (e.g. tavily) and its API key"))
     if shell.which("git"):
-        gh = shell.which("gh")
+        gh = shell.which("gh") or next((str(p) for p in (Path.home() / ".local" / "bin" / "gh", Path("/snap/bin/gh")) if p.is_file()), None)
         found.append(Capability("code", True, "development: git is installed" + (", and gh for GitHub" if gh else "")))
-        if not gh:
+        if gh is None:
             found.append(Capability("github", False, "development: the GitHub CLI (gh) is not installed",
-                                    "the agent can't open pull requests or read CI here; install gh and run `gh auth login`"))
+                                    "the agent can't open pull requests or read test results here; install gh and run `gh auth login`"))
+        elif shell.run([gh, "auth", "status"], timeout=20).returncode != 0:
+            found.append(Capability("github", False, "development: gh is installed but not signed in to GitHub",
+                                    "run `gh auth login` as the user the agent runs as; until then it can prepare changes but not open pull requests"))
     else:
-        found.append(Capability("code", False, "development: git is not installed", "the agent can't look after code projects here"))
+        found.append(Capability("code", False, "development: git is not installed", "the agent can't look after codebases here"))
     return found

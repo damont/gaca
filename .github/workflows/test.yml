@@ -1,0 +1,26 @@
+name: test
+
+# The gaca-api test suite. GACA's development agent does not run this itself: it opens a pull request and waits
+# for this result (see skills/gaca-codebases).
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  gaca-api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: gaca-api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: gaca-api/uv.lock
+      - run: uv sync --frozen
+      - run: uv run pytest -q
+        env:
+          GACA_FCM_CREDENTIALS_PATH: ""

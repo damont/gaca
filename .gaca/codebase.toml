@@ -1,0 +1,32 @@
+# How this codebase is looked after. Read by GACA's gaca-codebases skill; edit freely, it is yours.
+# Plain commands and URLs only: nothing here is tied to a language, host or toolchain.
+
+name = "gaca"
+summary = "GACA: the API (gaca-api) and the Hermes skills that connect an agent to a person's phone. Two live installs: David's and Ronna's."
+
+[tests]
+command = "cd gaca-api && uv run pytest -q"   # about 40 seconds, runs in parallel
+ci = "github"   # test results come from GitHub Actions: the agent waits for them, it does not run them
+workflow = "test.yml"
+
+[build]
+command = ""
+
+[deploy]
+how = "manual"   # never on its own: ask first. David's box goes first, then Ronna's, with a health check between.
+command = ""
+verify = "https://davidsgaca.com/api/health"
+
+[production]
+health = ["https://davidsgaca.com/api/health", "https://ronnasgaca.com/api/health"]
+logs = "ssh david-claw journalctl -u gaca-api -n 100 --no-pager"
+
+[metrics]
+command = ""   # a GACA install has one owner, so there is no user count here; see gaca-cloud for accounts and traffic
+
+[rules]
+never = [
+  "merge a pull request or deploy without being told to",
+  "change anything on Ronna's box except deploying the code",
+  "edit a skill that is installed in Hermes: change skills/ in this repo through a pull request instead",
+]
