@@ -1,6 +1,6 @@
 ---
 name: gaca-briefing
-description: Build and post the user's daily briefing to the GACA app's Today tab, as independent sections (weather, news, calendar, tasks, whatever they want) plus a short summary, then send a "briefing ready" alert. Use for the scheduled morning job, when asked to set up, (re)build, refresh or fix today's briefing, or when the user says what they want in their morning digest.
+description: Build and post the user's daily briefing to the GACA app's Today tab, as independent sections (weather, news, calendar, tasks, whatever they want) plus a short summary, and alert only if something went wrong. Use for the scheduled morning job, when asked to set up, (re)build, refresh or fix today's briefing, or when the user says what they want in their morning digest.
 license: MIT
 compatibility: Requires network access to GACA and a GACA API token issued for this agent. Individual sections may need web access or other tools you have.
 required_environment_variables:
@@ -72,7 +72,7 @@ Work through these in order. **A failure in one section must not stop the others
    - News: about five items from the last ~24 hours from established outlets, a neutral one-or-two-sentence `body` stating only what the source says, the outlet in `location`, the article URL in `link`. `priority: high` only for genuinely major breaking news.
    - If the user is travelling today (their calendar or notes say so), use where they actually are for weather and say so in the summary.
 3. **Summary.** Write 1–3 sentences on what matters today: notable calendar items, anything weather-notable, a game or deadline within a day or two, a location note if they are away. Plain and useful; no greeting or filler. `briefing.py summary --date $DATE --text "…"` (stdin works too for text with quotes).
-4. **Finish.** `briefing.py finish --date $DATE` posts the "Daily briefing ready" alert. If any section failed or was skipped, add one `--problem "…"` per gap (for example `--problem "news: web search failed"`); the alert then becomes a warning so the user knows it is incomplete. `finish` refuses (exit 2) if the briefing is entirely empty; in that case send a normal failure alert with the **gaca-alerts** skill instead.
+4. **Finish.** `briefing.py finish --date $DATE`. When everything was posted it prints "no alert" and stays silent: the briefing is on the Today tab and an alert every morning is noise. If any section failed or was skipped, add one `--problem "…"` per gap (for example `--problem "news: web search failed"`); only then does it raise a warning alert so the user knows it is incomplete. If the briefing is entirely empty it raises an error alert and exits 2.
 
 ## Scheduling the daily job
 
