@@ -435,7 +435,7 @@ def test_doctor_is_happy_when_everything_is_working(box, tmp_path, monkeypatch):
     code, out = run_doctor(box)
     assert code == 0 and "Everything checks out" in out and "problem" not in out.replace("0 problem", "")
     for expected in ("service is running", "API answers on 127.0.0.1:41700", "public address https://gaca.example.com reaches",
-                     "1 paired phone", "Hermes 0.21.5 is installed", "working GACA token", "skills are up to date", "Android push is on"):
+                     "1 paired phone", "Hermes 0.21.5 is installed", "working GACA token", "skills are up to date", "Android push is on", "git is installed"):
         assert expected in out, expected
 
 
@@ -610,3 +610,22 @@ def test_the_helper_check_reports_hermes_failing_inside_the_helper(monkeypatch):
     monkeypatch.setattr(hermes_helper, "call_sync", lambda path, args, timeout: (1, "", "Traceback ... boom"))
     ok, found, _ = ops.check_hermes_helper(FakeShell(), "gaca-api")
     assert not ok and "failed" in found and "boom" in found
+
+
+def test_doctor_reports_what_the_agent_can_and_cannot_reach(box, tmp_path, monkeypatch):
+    home = build_healthy_box(box, tmp_path, monkeypatch)
+    code, out = run_doctor(box)
+    assert code == 0  # missing senses are notes, never problems
+    assert "no Google sign-in found" in out and "google-workspace" in out and "no provider set in Hermes" in out
+    (home / "google_token.json").write_text("{}")
+    (home / "config.yaml").write_text("model:\n  name: x\nweb:\n  backend: tavily\n  other: 1\nagent:\n  backend: local\n")
+    code, out = run_doctor(box)
+    assert code == 0 and "Google is connected" in out and "web search: tavily" in out
+
+
+def test_a_local_or_missing_web_backend_is_not_a_search_provider(tmp_path):
+    from gaca_api import capabilities
+    (tmp_path / "config.yaml").write_text("web:\n  backend: local\n")
+    assert capabilities._web_backend(tmp_path) is None
+    (tmp_path / "config.yaml").write_text("terminal:\n  backend: local\n")
+    assert capabilities._web_backend(tmp_path) is None

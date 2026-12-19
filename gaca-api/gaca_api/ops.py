@@ -17,6 +17,7 @@ from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from . import capabilities
 from .config import settings
 from .installer import browser as browser_mod
 from .installer import hermes as hermes_mod
@@ -408,6 +409,9 @@ def doctor(shell: Shell, say: Say, name: str, paths: Paths) -> int:
     else:
         report.problem("no Chrome/Chromium here, so the agent can't preview pages before you see them",
                        ["re-run ./install.sh (it installs Chromium)"])
+
+    for cap in capabilities.detect(shell, home):
+        report.ok(cap.what) if cap.found else report.note(cap.what, [cap.missing])
 
     env = push_mod.read_env(paths.env_file)
     for label, line in (("Android", push_mod.describe_android(env)), ("iPhone", push_mod.describe_ios(env))):

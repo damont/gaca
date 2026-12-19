@@ -209,6 +209,7 @@ Two things connect Hermes to GACA, both done by the installer and redone by `gac
   | `gaca-briefing` | build the daily briefing in sections plus a summary, and schedule it |
   | `gaca-artifacts` | publish interactive pages (trackers, planners) that open in the app |
   | `gaca-heartbeat` | wake every 30 minutes, look at what it can see, and alert you only when something is worth it (a pre-run script skips the model when there is nothing new) |
+  | `gaca-setup` | a short first-run conversation: checks what the agent can reach (any mail or calendar), asks a few questions, records the answers in `gaca-preferences` |
   | `gaca-efficiency` | act on the weekly efficiency review: add pre-run checks to scheduled jobs, propose savings, undo |
 
 Profiles you create later, in the app or by hand, get both automatically. Re-running `./install.sh` (or
