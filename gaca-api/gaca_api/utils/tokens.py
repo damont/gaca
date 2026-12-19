@@ -46,7 +46,17 @@ SCOPE_RULES: dict[str, list[tuple[str, str]]] = {
     "reminders": [("*", r"/api/reminders(/.*)?")],
     # The heartbeat may learn its limits but never change them. Its other call, the skill-drift check, only ever
     # raises alerts about files on this server.
-    "heartbeat": [("GET", r"/api/heartbeat/settings"), ("POST", r"/api/heartbeat/skill-drift")],
+    # It may also read the person's profile, ADD one known-activity entry ("this is normal"), which can only
+    # make it quieter, and keep the list of important people (add/remove): nobody curates that by hand, and it
+    # only marks mail as worth a look. Deleting known-activity entries is the app's.
+    "heartbeat": [
+        ("GET", r"/api/heartbeat/settings"),
+        ("POST", r"/api/heartbeat/skill-drift"),
+        ("GET", r"/api/profile"),
+        ("POST", r"/api/profile/known-activity"),
+        ("POST", r"/api/profile/people"),
+        ("DELETE", r"/api/profile/people/[^/]+"),
+    ],
 }
 SCOPES = tuple(SCOPE_RULES)
 # What a token gets when nobody says otherwise (`gaca-api token create`, `hermes connect`): every

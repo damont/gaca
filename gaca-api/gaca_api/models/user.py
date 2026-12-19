@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, model_validator, field_validator
 
 from .base import new_id, utcnow
 from .heartbeat import HeartbeatSettings
+from .profile import PersonProfile
 
 # Muted, low-saturation hues (matching the app's existing slate/severity
 # palette) auto-assigned to a crew member on creation so identity is visually
@@ -125,6 +126,8 @@ class UserDoc(BaseModel):
     ssh: SSHConnection | None = None
     # How the heartbeat check-in behaves (see models/heartbeat.py). Defaults for anyone saved before it existed.
     heartbeat: HeartbeatSettings = Field(default_factory=HeartbeatSettings)
+    # What GACA knows about the person: known activity and important people (see models/profile.py).
+    profile: PersonProfile = Field(default_factory=PersonProfile)
 
     @model_validator(mode="before")
     @classmethod

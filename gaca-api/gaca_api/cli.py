@@ -106,6 +106,11 @@ def _parser() -> argparse.ArgumentParser:
     revoke = token.add_parser("revoke", help="revoke a token by id")
     revoke.add_argument("token_id")
 
+    profile = sub.add_parser("profile", help="what GACA knows about you: known activity and the people who matter").add_subparsers(dest="profile_command", required=True)
+    profile.add_parser("list", help="show known activity (things that are normal for you) and the people who matter")
+    forget = profile.add_parser("forget", help="delete one known-activity entry or important person by id (from `profile list`)")
+    forget.add_argument("entry_id")
+
     cloud = sub.add_parser("cloud", help="the GACA Cloud link").add_subparsers(dest="cloud_command", required=True)
     cloud.add_parser("rotate-key", help="start encrypting the stored cloud token under a new key (see services/cloud_crypto.py)")
     cloud.add_parser("list-backups", help="the sealed local copies kept when pages were moved to the cloud")
@@ -249,6 +254,38 @@ async def _owner_or_none(next_step: str = "pair"):
     if owner is None:
         print(f"This server has no owner yet; use `gaca-api {next_step}`.", file=sys.stderr)
     return owner
+
+
+async def _profile(args) -> int:
+    from .services import profile as profile_service
+
+    owner = await _owner_or_none()
+    if owner is None:
+        return 1
+    if args.profile_command == "forget":
+        for remove in (profile_service.remove_known_activity, profile_service.remove_person):
+            try:
+                await remove(owner, args.entry_id)
+            except NotFound:
+                continue
+            print("Removed.")
+            return 0
+        print(f"No entry {args.entry_id!r}. `gaca-api profile list` shows the ids.", file=sys.stderr)
+        return 1
+    current = profile_service.get(owner)
+    print("Known activity (normal for you; not treated as news or a risk):")
+    for entry in current.known_activity:
+        rule = ", ".join(x for x in (f"sender contains {entry.sender!r}" if entry.sender else "",
+                                     f"subject contains {entry.subject_contains!r}" if entry.subject_contains else "") if x)
+        print(f"  {entry.id}  {entry.text}" + (f"  [{rule}]" if rule else "") + f"  (added by {entry.added_by}, {entry.added_at:%Y-%m-%d})")
+    if not current.known_activity:
+        print("  (none)")
+    print("People who matter (kept by your agent; mail from them is always worth a look):")
+    for person in current.important_people:
+        print(f"  {person.id}  {person.sender}" + (f"  ({person.reason})" if person.reason else "") + f"  (added by {person.added_by}, {person.added_at:%Y-%m-%d})")
+    if not current.important_people:
+        print("  (none yet: your agent adds people as it learns who matters)")
+    return 0
 
 
 async def _token_create(name: str, scopes: str, expires_days: int | None) -> int:
@@ -513,6 +550,8 @@ def main(argv: list[str] | None = None) -> int:
         return asyncio.run(_with_database(handlers[args.cloud_command]))
     if args.command == "skills":
         return _skills(args)
+    if args.command == "profile":
+        return asyncio.run(_with_database(lambda: _profile(args)))
     if args.command == "hermes":
         return asyncio.run(_with_database(lambda: _hermes_connect(args.hermes_home, args.base_url, args.rotate)))
     return 2

@@ -29,7 +29,7 @@ You only suggest. You never send, reply, delete, accept, pay, book or change any
 
 This skill is already loaded for the scheduled job: do not `skill_view` it again. Load **gaca-alerts** (for the alert fields, actions and severity rules) only when you are about to post an alert; a quiet run needs no other GACA skill. This skill adds the judgment about *whether* to alert.
 
-Helper: `python3 ${HERMES_SKILL_DIR}/scripts/heartbeat.py <command>` (`-h` lists them: `prerun`, `reminders`, `gate`, `context`, `alert`, `done`, `config`). It reads the token from the environment and never prints it.
+Helper: `python3 ${HERMES_SKILL_DIR}/scripts/heartbeat.py <command>` (`-h` lists them: `prerun`, `reminders`, `skill-drift`, `known-activity`, `gate`, `context`, `alert`, `done`, `config`). It reads the token from the environment and never prints it.
 
 ## When the pre-run already did the first steps
 
@@ -76,6 +76,7 @@ Only sources you actually have. Check your tools and memory; do not pretend.
 - **Their mail** (read-only), if you have it: new messages since the last run. Look at senders and subjects first.
 - **Their calendar**, if you have it: what is coming in the next day, and anything that changed or now conflicts.
 - **GACA itself**: failed scheduled jobs are already alerted elsewhere; do not repeat them.
+- **What the person told GACA about themselves**, which the pre-run prints under *Known activity* and *People who matter* (`heartbeat.py known-activity list` and `heartbeat.py people list` show the same). Known activity is what is **normal for them** ("my own Robinhood trades", "Chase scheduled payments"): do not alert on it as news or as a risk, and mail that matched a rule with a sender or subject was already left out of the list for you. It never covers an account-security event (a new sign-in, a password reset, a code you did not ask for): those still count. Mail from a person who matters always deserves a look, and a real question or request from one usually clears the bar.
 - **Anything the user told you to watch** (a package, a bill due date, a price). Your memory holds these.
 
 If you can see none of these, post nothing and say so once in your final line; the user can then connect a source.
@@ -96,6 +97,14 @@ Alert only when **all** of these hold:
 Signals that raise the bar: a real person (not a mailing list) waiting on them; a hard date inside about 48 hours; money or health or travel; something that changed from what they were last told. Signals that lower it: newsletters, receipts, marketing, automated notices that need nothing, anything they have marked not useful before.
 
 When it is borderline, stay quiet. The budget is small on purpose (the helper holds you to a few alerts a day, with gaps between them), so spend it on the best thing and let the rest go to the next run or the morning briefing.
+
+## Learning what is normal
+
+When the person closes a risk or "heads up" alert as `not_useful`, or says in a chat that something is normal for them, that is information worth keeping, and you can offer to keep it. On a related alert later, add one action: **"Treat this as normal from now on"**, whose prompt (it must stand alone) tells the agent to run `heartbeat.py known-activity add --text "<what is normal, in plain words>"` and, when one clear sender or subject identifies it, `--sender <part of the sender>` and/or `--subject-contains <part of the subject>` so that mail never wakes the model again. Be specific rather than broad: "Robinhood order confirmations" is a good entry, "Robinhood" or "bank email" is not. Never add an entry that would cover security events or that the person has not asked for; tell them in one line what you added. Entries are theirs to see and delete in the app. Do this only at their request or through that action, never on your own.
+
+## Learning who matters
+
+The person never maintains a list of important people: you do, quietly, from what you can already see, and `heartbeat.py people list` shows it to them any time. Add someone (`heartbeat.py people add --sender <address or name as it appears in mail> --reason "<a few words>"`) when you have real evidence: they have written to this person's contacts-style threads, the person replies to them quickly or often, they appear on the person's calendar invites, or the person told you. Check only on mail you are already looking at, not by trawling the mailbox; if the list is empty and you can see sent mail, one look at who they wrote to most in the last 90 days is a good start (add at most ten). Remove someone (`people remove <id>`) when the person says they do not matter, or closes alerts about them as `not_useful` more than once. Never record a company, newsletter or no-reply address, and never record someone only because they wrote to the person. If the person tells you to add or remove someone, just do it. Say what you changed in one line.
 
 ## Posting
 

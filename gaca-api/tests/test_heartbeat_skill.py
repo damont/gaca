@@ -22,6 +22,7 @@ class Fake(BaseHTTPRequestHandler):
     posted: list = []
     settings = None        # the app's heartbeat settings; None = this GACA has no such endpoint (404)
     settings_status = 200  # or 403: a token without the scope
+    profile = None         # the person's profile; None = this GACA has no such endpoint (404)
 
     def _send(self, payload):
         self.send_response(200)
@@ -30,6 +31,12 @@ class Fake(BaseHTTPRequestHandler):
         self.wfile.write(json.dumps(payload).encode())
 
     def do_GET(self):
+        if self.path == "/api/profile":
+            if Fake.profile is None:
+                self.send_response(404)
+                self.end_headers()
+                return
+            return self._send(Fake.profile)
         if self.path == "/api/heartbeat/settings":
             if Fake.settings is None or Fake.settings_status != 200:
                 self.send_response(Fake.settings_status if Fake.settings_status != 200 else 404)
@@ -49,7 +56,7 @@ class Fake(BaseHTTPRequestHandler):
 
 @pytest.fixture
 def beat(tmp_path):
-    Fake.alerts, Fake.posted, Fake.settings, Fake.settings_status = [], [], None, 200
+    Fake.alerts, Fake.posted, Fake.settings, Fake.settings_status, Fake.profile = [], [], None, 200, None
     server = HTTPServer(("127.0.0.1", 0), Fake)
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
@@ -321,3 +328,81 @@ def test_prerun_without_a_token_hands_every_step_back(beat):
     out = beat("prerun", env_extra={"GACA_API_TOKEN": "", "GACA_HEARTBEAT_MAIL_JSON": "[]"}).stdout
     assert "run every step" in out and "ALREADY DONE" not in out
     assert json.loads(out.strip().splitlines()[-1]) == {"wakeAgent": True}
+
+
+# ── known activity and important people (the person's profile) ──
+
+ROUTINE = {"id": "m2", "from": "Robinhood <noreply@robinhood.com>", "subject": "Your order was executed"}
+SECURITY = {"id": "m3", "from": "Robinhood <noreply@robinhood.com>", "subject": "New device sign-in to your account"}
+RULE = {"id": "k1", "text": "Trades I place myself on Robinhood", "sender": "robinhood.com", "subject_contains": None}
+
+
+def settle(beat):
+    """A first look, so the next one is a periodic skip unless there is new mail."""
+    assert prerun(beat, MAIL)[0] is True
+
+
+def test_mail_matching_known_activity_does_not_wake_the_model(beat):
+    Fake.profile = {"known_activity": [RULE], "important_people": []}
+    settle(beat)
+    woke, out = prerun(beat, [*MAIL, ROUTINE], at="2026-10-31T12:30:00+00:00")
+    assert woke is False and "no new mail" in out
+
+
+def test_a_security_looking_subject_is_never_skipped_by_a_rule(beat):
+    Fake.profile = {"known_activity": [RULE], "important_people": []}
+    settle(beat)
+    woke, out = prerun(beat, [*MAIL, SECURITY], at="2026-10-31T12:30:00+00:00")
+    assert woke is True and "New device sign-in" in out
+
+
+def test_other_new_mail_still_wakes_it_and_the_skipped_count_is_reported(beat):
+    Fake.profile = {"known_activity": [RULE], "important_people": []}
+    settle(beat)
+    woke, out = prerun(beat, [*MAIL, ROUTINE, {"id": "m9", "from": "Mom <mom@example.com>", "subject": "Dinner?"}],
+                       at="2026-10-31T12:30:00+00:00")
+    assert woke is True and "Dinner?" in out and "Your order was executed" not in out
+    assert "known activity: 1 new message(s) matched" in out
+
+
+def test_an_entry_with_no_sender_or_subject_only_guides_the_model(beat):
+    Fake.profile = {"known_activity": [{"id": "k2", "text": "Chase scheduled payments are routine"}], "important_people": []}
+    settle(beat)
+    woke, out = prerun(beat, [*MAIL, {"id": "m5", "from": "Chase <a@chase.com>", "subject": "Payment scheduled"}],
+                       at="2026-10-31T12:30:00+00:00")
+    assert woke is True and "Payment scheduled" in out
+    assert "Chase scheduled payments are routine" in out and "NORMAL" in out
+
+
+def test_mail_from_an_important_person_is_marked_with_the_reason(beat):
+    Fake.profile = {"known_activity": [], "important_people": [{"id": "p1", "sender": "landlord", "reason": "you reply within the hour"}]}
+    woke, out = prerun(beat, [{"id": "v1", "from": "The Landlord <l@example.com>", "subject": "Inspection"}])
+    assert woke is True and "Inspection (id v1)  [important person: you reply within the hour; always worth a look]" in out
+    assert "People who matter" in out and "landlord" in out
+
+
+def test_the_agent_keeps_the_people_list_itself(beat):
+    out = beat("people", "add", "--sender", "mom@example.com", "--reason", "you write every week").stdout
+    path, auth, body = Fake.posted[-1]
+    assert path == "/api/profile/people" and body == {"sender": "mom@example.com", "reason": "you write every week"}
+    assert "tok-123" not in out
+
+
+def test_no_profile_means_nothing_is_skipped(beat):
+    settle(beat)  # the fake GACA has no /api/profile (404)
+    woke, out = prerun(beat, [*MAIL, ROUTINE], at="2026-10-31T12:30:00+00:00")
+    assert woke is True and "Your order was executed" in out
+
+
+def test_known_activity_add_posts_only_what_was_given(beat):
+    out = beat("known-activity", "add", "--text", "My Robinhood trades", "--sender", "robinhood.com").stdout
+    path, auth, body = Fake.posted[-1]
+    assert path == "/api/profile/known-activity" and auth == "Bearer tok-123"
+    assert body == {"text": "My Robinhood trades", "sender": "robinhood.com"}
+    assert "tok-123" not in out
+
+
+def test_known_activity_list_shows_the_rules(beat):
+    Fake.profile = {"known_activity": [RULE], "important_people": []}
+    out = beat("known-activity", "list").stdout
+    assert "Trades I place myself on Robinhood" in out and "sender~robinhood.com" in out

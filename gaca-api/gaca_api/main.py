@@ -21,7 +21,7 @@ from .db import client
 from .provisioning.base import ProfileNameRejected, ProvisioningError
 from .config import settings
 from .security import BodyLimitMiddleware, SecurityHeadersMiddleware, cors_origins
-from .routers import agent, alerts, artifacts, auth, automations, briefings, artifact_publish, cloud, cloud_gacabits, crew, devices, heartbeat, push, reminders, sessions, setup, tokens, usage
+from .routers import agent, alerts, artifacts, auth, automations, briefings, artifact_publish, cloud, cloud_gacabits, crew, devices, heartbeat, profile, push, reminders, sessions, setup, tokens, usage
 from .services import automation_watch, cloud_client, cloud_move, efficiency_watch
 from .services import push as push_service
 from .services.exceptions import (
@@ -249,6 +249,7 @@ app.include_router(cloud.router, prefix="/api")
 app.include_router(cloud_gacabits.router, prefix="/api")
 app.include_router(artifact_publish.router, prefix="/api")
 app.include_router(heartbeat.router, prefix="/api")
+app.include_router(profile.router, prefix="/api")
 app.include_router(reminders.router, prefix="/api")
 app.include_router(usage.router, prefix="/api")
 
