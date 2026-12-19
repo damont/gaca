@@ -1,7 +1,7 @@
 name: test
 
 # The gaca-api test suite. GACA's development agent does not run this itself: it opens a pull request and waits
-# for this result (see skills/gaca-projects).
+# for this result (see skills/gaca-codebases).
 on:
   push:
     branches: [main]

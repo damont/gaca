@@ -95,5 +95,5 @@ def detect(shell: Shell, home: Path) -> list[Capability]:
             found.append(Capability("github", False, "development: gh is installed but not signed in to GitHub",
                                     "run `gh auth login` as the user the agent runs as; until then it can prepare changes but not open pull requests"))
     else:
-        found.append(Capability("code", False, "development: git is not installed", "the agent can't look after code projects here"))
+        found.append(Capability("code", False, "development: git is not installed", "the agent can't look after codebases here"))
     return found

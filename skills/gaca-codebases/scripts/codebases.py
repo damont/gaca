@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
-"""Helper for the gaca-projects skill. Standard library only (Python 3.11+, for tomllib).
+"""Helper for the gaca-codebases skill. Standard library only (Python 3.11+, for tomllib).
 
-A project says how it is looked after in one small file in its own repo, `.gaca/project.toml`: plain commands
+A codebase says how it is looked after in one small file in its own repo, `.gaca/codebase.toml`: plain commands
 and URLs, nothing tied to a language, host or toolchain. This helper creates a first draft of that file from
-what the repo already shows, checks it, and keeps the short list of projects this machine's agent looks after
+what the repo already shows, checks it, and keeps the short list of codebases this machine's agent looks after
 (a path is specific to a machine, so that list is the one thing that does not live in the repo).
 
-  init [PATH] [--force]         write a first draft of PATH/.gaca/project.toml from what the repo shows (tests, CI,
+  init [PATH] [--force]         write a first draft of PATH/.gaca/codebase.toml from what the repo shows (tests, CI,
                                 build). Prints what it could not work out: ask the person about those, then
                                 fill them in. Never overwrites an existing file without --force.
-  show [PATH]                   print the project file as JSON (what the agent should rely on).
+  show [PATH]                   print the codebase file as JSON (what the agent should rely on).
   validate [PATH]               check the file; lists what is missing and what is only a guess. Exit 1 if it
                                 cannot be read, 0 otherwise (gaps are notes, not failures).
-  list                          the projects this agent looks after, and whether each has a readable file.
+  list                          the codebases this agent looks after, and whether each has a readable file.
   add PATH / remove PATH        add or remove one from the list.
 
-The list lives in $HERMES_HOME/gaca-projects/projects.json, one per Hermes profile, so each profile
-looks after its own projects.
+The list lives in $HERMES_HOME/gaca-codebases/codebases.json, one per Hermes profile, so each profile
+looks after its own codebases.
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-FILE = Path(".gaca") / "project.toml"
+FILE = Path(".gaca") / "codebase.toml"
 SKIP_DIRS = {"node_modules", ".git", ".venv", "venv", "build", "dist", "target", "__pycache__", "result", "Pods", ".gradle"}
 
 
@@ -42,7 +42,7 @@ def home() -> Path:
 
 
 def list_file() -> Path:
-    return home() / "gaca-projects" / "projects.json"
+    return home() / "gaca-codebases" / "codebases.json"
 
 
 def load_list() -> list[str]:
@@ -50,12 +50,12 @@ def load_list() -> list[str]:
         data = json.loads(list_file().read_text())
     except (OSError, ValueError):
         return []
-    return [p for p in data.get("projects", []) if isinstance(p, str)] if isinstance(data, dict) else []
+    return [p for p in data.get("codebases", []) if isinstance(p, str)] if isinstance(data, dict) else []
 
 
 def save_list(paths: list[str]) -> None:
     list_file().parent.mkdir(parents=True, exist_ok=True)
-    list_file().write_text(json.dumps({"projects": sorted(set(paths))}, indent=1))
+    list_file().write_text(json.dumps({"codebases": sorted(set(paths))}, indent=1))
 
 
 def root(arg: str | None) -> Path:
@@ -65,15 +65,15 @@ def root(arg: str | None) -> Path:
     return path
 
 
-def read_project(path: Path) -> tuple[dict | None, str | None]:
+def read_codebase(path: Path) -> tuple[dict | None, str | None]:
     """(data, None) or (None, why not)."""
     file = path / FILE
     if not file.is_file():
-        return None, "no .gaca/project.toml"
+        return None, "no .gaca/codebase.toml"
     try:
         return tomllib.loads(file.read_text()), None
     except (OSError, tomllib.TOMLDecodeError) as error:
-        return None, f"cannot read .gaca/project.toml: {error}"
+        return None, f"cannot read .gaca/codebase.toml: {error}"
 
 
 # ── guessing from the repo ──────────────────────────────────────────
@@ -91,7 +91,7 @@ def detect_tests(path: Path) -> list[tuple[str, str]]:
     for folder in [path, *subdirs(path)]:
         prefix = "" if folder == path else f"cd {folder.name} && "
         rel = "the repo root" if folder == path else f"{folder.name}/"
-        pyproject = folder / "pyproject.toml"
+        pyproject = folder / "pycodebase.toml"
         if pyproject.is_file() and "pytest" in pyproject.read_text(errors="replace"):
             found.append((prefix + ("uv run pytest -q" if (folder / "uv.lock").is_file() else "python -m pytest -q"), f"pytest in {rel}"))
         package = folder / "package.json"
@@ -113,7 +113,7 @@ def detect_tests(path: Path) -> list[tuple[str, str]]:
             found.append((prefix + "make test", f"a test target in {rel}Makefile"))
         if any(folder.glob("*.xcodeproj")):
             found.append((prefix + "xcodebuild test -scheme <scheme> -destination 'platform=iOS Simulator,name=iPhone 15'",
-                          f"an Xcode project in {rel} (fill in the scheme)"))
+                          f"an Xcodebase in {rel} (fill in the scheme)"))
     return found
 
 
@@ -128,12 +128,12 @@ def toml_str(value: str) -> str:
 
 
 def draft(path: Path) -> tuple[str, list[str]]:
-    """The text of a first project file, and the things it could not work out."""
+    """The text of a first codebase file, and the things it could not work out."""
     unknown: list[str] = []
     tests = detect_tests(path)
     workflow, flows = detect_ci(path)
     lines = [
-        "# How this project is looked after. Read by GACA's gaca-projects skill; edit freely, it is yours.",
+        "# How this codebase is looked after. Read by GACA's gaca-codebases skill; edit freely, it is yours.",
         "# Plain commands and URLs only: nothing here is tied to a language, host or toolchain.",
         "",
         f"name = {toml_str(path.name)}",
@@ -207,7 +207,7 @@ def problems(data: dict) -> list[str]:
 
 
 def cmd_show(args) -> int:
-    data, why = read_project(root(args.path))
+    data, why = read_codebase(root(args.path))
     if data is None:
         die(why or "unreadable")
     print(json.dumps(data, indent=1))
@@ -216,7 +216,7 @@ def cmd_show(args) -> int:
 
 def cmd_validate(args) -> int:
     path = root(args.path)
-    data, why = read_project(path)
+    data, why = read_codebase(path)
     if data is None:
         print(why)
         return 1
@@ -230,10 +230,10 @@ def cmd_validate(args) -> int:
 def cmd_list(_args) -> int:
     paths = load_list()
     for p in paths:
-        data, why = read_project(Path(p))
+        data, why = read_codebase(Path(p))
         print(f"{p}  (" + (f"{data.get('name', Path(p).name)}: {len(problems(data))} gap(s)" if data else str(why)) + ")")
     if not paths:
-        print("(this agent looks after no projects yet: `projects.py add PATH`)")
+        print("(this agent looks after no codebases yet: `codebases.py add PATH`)")
     return 0
 
 
@@ -242,7 +242,7 @@ def cmd_add(args) -> int:
     if not (path / ".git").exists():
         die(f"{path} is not a git checkout")
     save_list([*load_list(), str(path)])
-    print(f"added {path}" + ("" if (path / FILE).is_file() else "  (no .gaca/project.toml yet: run `init`)"))
+    print(f"added {path}" + ("" if (path / FILE).is_file() else "  (no .gaca/codebase.toml yet: run `init`)"))
     return 0
 
 
