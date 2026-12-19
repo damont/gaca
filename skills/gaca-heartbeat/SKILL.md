@@ -98,6 +98,29 @@ Signals that raise the bar: a real person (not a mailing list) waiting on them; 
 
 When it is borderline, stay quiet. The budget is small on purpose (the helper holds you to a few alerts a day, with gaps between them), so spend it on the best thing and let the rest go to the next run or the morning briefing.
 
+## Asking "are you ready?"
+
+The best thing a person gets from this is not being told what is on their calendar (they can see it) but being asked, ahead of time and once, about the one thing in it that needs something from them. On the periodic full look (when the pre-run says there was no new mail), read the next two or three days of their calendar, and up to a week ahead for travel, and pick **at most one** event that deserves a question. Most events deserve none: a standing meeting, a call they run every week, a block they made for themselves.
+
+An event is worth asking about when something real has to happen before it, and nothing suggests it has:
+
+- **Travel** (a flight, a hotel, a drive): documents or check-in, how long it takes to get there, the weather where they are going, who is covering what while they are away.
+- **A meeting with someone outside their usual circle**, or the first with someone new: who they are, the last thread with them, whether there is an agenda or a link.
+- **Something to bring, buy, book or answer**: an RSVP still open, a gift, a child's event with a list, a reservation that needs a time.
+- **A deadline with a deliverable**, or a day so packed there is no gap to eat, travel or prepare.
+- **An event that needs a leave-by time**: a place across town with no travel time before it.
+- **A clash or a change** since they were last told.
+
+Do the legwork first, from mail and what you remember: find the confirmation, the address, the thread, the time it takes to drive. Then ask a specific question, never "do you need anything for Thursday?": "Dentist Thursday 2:00, across town. It is 25 minutes away, so you would leave by 1:25. Want a reminder at 1:15?". Give each next step a button (see the bar for an alert): a reminder at the right time (`gaca-reminders`), a drafted note to the person involved, the travel time added as a block, and always one that says they are already prepared, so a "yes, got it" costs them one tap and closes it.
+
+Rules for these questions:
+
+- One per run, and only when the event is close enough that the answer changes what they do. Something a week away that needs no booking waits for the morning briefing, which can mention it in its summary.
+- The `dedupe_key` is the event, not the day (`prepare:<event id, or date and title>`), so the same event is never asked about twice, however many runs see it.
+- Never invent a need. If you cannot name what has to happen and by when, do not ask.
+- Keep what they teach you in `gaca-preferences` under `gaca-heartbeat`: "never ask me about the school calendar", "always ask about flights a week out". An event kind they closed as `not_useful` is not asked about again until they say so.
+- A calendar can be anything: use whatever tool you have, and if you cannot see one, skip this section entirely.
+
 ## Learning what is normal
 
 When the person closes a risk or "heads up" alert as `not_useful`, or says in a chat that something is normal for them, that is information worth keeping, and you can offer to keep it. On a related alert later, add one action: **"Treat this as normal from now on"**, whose prompt (it must stand alone) tells the agent to run `heartbeat.py known-activity add --text "<what is normal, in plain words>"` and, when one clear sender or subject identifies it, `--sender <part of the sender>` and/or `--subject-contains <part of the subject>` so that mail never wakes the model again. Be specific rather than broad: "Robinhood order confirmations" is a good entry, "Robinhood" or "bank email" is not. Never add an entry that would cover security events or that the person has not asked for; tell them in one line what you added. Entries are theirs to see and delete in the app. Do this only at their request or through that action, never on your own.
