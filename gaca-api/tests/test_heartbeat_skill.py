@@ -330,7 +330,7 @@ def test_prerun_without_a_token_hands_every_step_back(beat):
     assert json.loads(out.strip().splitlines()[-1]) == {"wakeAgent": True}
 
 
-# ── known activity and VIP senders (the person's profile) ──
+# ── known activity and important people (the person's profile) ──
 
 ROUTINE = {"id": "m2", "from": "Robinhood <noreply@robinhood.com>", "subject": "Your order was executed"}
 SECURITY = {"id": "m3", "from": "Robinhood <noreply@robinhood.com>", "subject": "New device sign-in to your account"}
@@ -343,21 +343,21 @@ def settle(beat):
 
 
 def test_mail_matching_known_activity_does_not_wake_the_model(beat):
-    Fake.profile = {"known_activity": [RULE], "vip_senders": []}
+    Fake.profile = {"known_activity": [RULE], "important_people": []}
     settle(beat)
     woke, out = prerun(beat, [*MAIL, ROUTINE], at="2026-10-31T12:30:00+00:00")
     assert woke is False and "no new mail" in out
 
 
 def test_a_security_looking_subject_is_never_skipped_by_a_rule(beat):
-    Fake.profile = {"known_activity": [RULE], "vip_senders": []}
+    Fake.profile = {"known_activity": [RULE], "important_people": []}
     settle(beat)
     woke, out = prerun(beat, [*MAIL, SECURITY], at="2026-10-31T12:30:00+00:00")
     assert woke is True and "New device sign-in" in out
 
 
 def test_other_new_mail_still_wakes_it_and_the_skipped_count_is_reported(beat):
-    Fake.profile = {"known_activity": [RULE], "vip_senders": []}
+    Fake.profile = {"known_activity": [RULE], "important_people": []}
     settle(beat)
     woke, out = prerun(beat, [*MAIL, ROUTINE, {"id": "m9", "from": "Mom <mom@example.com>", "subject": "Dinner?"}],
                        at="2026-10-31T12:30:00+00:00")
@@ -366,7 +366,7 @@ def test_other_new_mail_still_wakes_it_and_the_skipped_count_is_reported(beat):
 
 
 def test_an_entry_with_no_sender_or_subject_only_guides_the_model(beat):
-    Fake.profile = {"known_activity": [{"id": "k2", "text": "Chase scheduled payments are routine"}], "vip_senders": []}
+    Fake.profile = {"known_activity": [{"id": "k2", "text": "Chase scheduled payments are routine"}], "important_people": []}
     settle(beat)
     woke, out = prerun(beat, [*MAIL, {"id": "m5", "from": "Chase <a@chase.com>", "subject": "Payment scheduled"}],
                        at="2026-10-31T12:30:00+00:00")
@@ -374,11 +374,18 @@ def test_an_entry_with_no_sender_or_subject_only_guides_the_model(beat):
     assert "Chase scheduled payments are routine" in out and "NORMAL" in out
 
 
-def test_vip_mail_is_marked(beat):
-    Fake.profile = {"known_activity": [], "vip_senders": ["landlord", "mom@example.com"]}
+def test_mail_from_an_important_person_is_marked_with_the_reason(beat):
+    Fake.profile = {"known_activity": [], "important_people": [{"id": "p1", "sender": "landlord", "reason": "you reply within the hour"}]}
     woke, out = prerun(beat, [{"id": "v1", "from": "The Landlord <l@example.com>", "subject": "Inspection"}])
-    assert woke is True and "Inspection (id v1)  [VIP" in out
-    assert "VIP senders" in out
+    assert woke is True and "Inspection (id v1)  [important person: you reply within the hour; always worth a look]" in out
+    assert "People who matter" in out and "landlord" in out
+
+
+def test_the_agent_keeps_the_people_list_itself(beat):
+    out = beat("people", "add", "--sender", "mom@example.com", "--reason", "you write every week").stdout
+    path, auth, body = Fake.posted[-1]
+    assert path == "/api/profile/people" and body == {"sender": "mom@example.com", "reason": "you write every week"}
+    assert "tok-123" not in out
 
 
 def test_no_profile_means_nothing_is_skipped(beat):
@@ -396,6 +403,6 @@ def test_known_activity_add_posts_only_what_was_given(beat):
 
 
 def test_known_activity_list_shows_the_rules(beat):
-    Fake.profile = {"known_activity": [RULE], "vip_senders": []}
+    Fake.profile = {"known_activity": [RULE], "important_people": []}
     out = beat("known-activity", "list").stdout
     assert "Trades I place myself on Robinhood" in out and "sender~robinhood.com" in out

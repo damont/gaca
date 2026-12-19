@@ -5,7 +5,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field, StringConstraints
 
-from ..models.profile import MAX_VIPS, PersonProfile
+from ..models.profile import PersonProfile
 
 ProfileOut = PersonProfile
 
@@ -16,7 +16,6 @@ class KnownActivityIn(BaseModel):
     subject_contains: str | None = Field(default=None, max_length=200)
 
 
-class ProfileUpdate(BaseModel):
-    """PUT body (app only): send only what you are changing."""
-
-    vip_senders: list[str] | None = Field(default=None, max_length=MAX_VIPS)
+class ImportantPersonIn(BaseModel):
+    sender: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    reason: str = Field(default="", max_length=200)

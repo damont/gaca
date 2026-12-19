@@ -1,10 +1,10 @@
-"""The person's profile: known activity and VIP senders. No FastAPI, no HTTP."""
+"""The person's profile: known activity and important people. No FastAPI, no HTTP."""
 from __future__ import annotations
 
 from ..db import users as users_db
-from ..models.profile import MAX_KNOWN, KnownActivity, PersonProfile
+from ..models.profile import MAX_KNOWN, MAX_PEOPLE, ImportantPerson, KnownActivity, PersonProfile
 from ..models.user import UserDoc
-from ..schemas.profile import KnownActivityIn, ProfileUpdate
+from ..schemas.profile import ImportantPersonIn, KnownActivityIn
 from .exceptions import InvalidRequest, NotFound
 
 
@@ -15,11 +15,6 @@ def get(user: UserDoc) -> PersonProfile:
 async def _save(user: UserDoc, profile: PersonProfile) -> PersonProfile:
     await users_db.replace(user.model_copy(update={"profile": profile}))
     return profile
-
-
-async def update(user: UserDoc, body: ProfileUpdate) -> PersonProfile:
-    changes = {name: value for name, value in body.model_dump().items() if name in body.model_fields_set and value is not None}
-    return await _save(user, PersonProfile.model_validate({**user.profile.model_dump(), **changes}))
 
 
 async def add_known_activity(user: UserDoc, body: KnownActivityIn, *, added_by: str) -> tuple[KnownActivity, bool]:
@@ -40,3 +35,22 @@ async def remove_known_activity(user: UserDoc, entry_id: str) -> None:
     if len(kept) == len(user.profile.known_activity):
         raise NotFound("known activity", entry_id)
     await _save(user, user.profile.model_copy(update={"known_activity": kept}))
+
+
+async def add_person(user: UserDoc, body: ImportantPersonIn, *, added_by: str) -> tuple[ImportantPerson, bool]:
+    """Add one important person, or return the one already there for the same sender (`created` False)."""
+    person = ImportantPerson(sender=body.sender, reason=body.reason, added_by=added_by)
+    for existing in user.profile.important_people:
+        if existing.sender == person.sender:
+            return existing, False
+    if len(user.profile.important_people) >= MAX_PEOPLE:
+        raise InvalidRequest(f"the list of important people is full ({MAX_PEOPLE}): remove some first")
+    await _save(user, user.profile.model_copy(update={"important_people": [*user.profile.important_people, person]}))
+    return person, True
+
+
+async def remove_person(user: UserDoc, person_id: str) -> None:
+    kept = [p for p in user.profile.important_people if p.id != person_id]
+    if len(kept) == len(user.profile.important_people):
+        raise NotFound("important person", person_id)
+    await _save(user, user.profile.model_copy(update={"important_people": kept}))

@@ -164,7 +164,7 @@ def test_skills_status_and_restore_can_be_limited_to_one_profile(tmp_path, capsy
     assert (home / "skills" / "gaca" / "alpha" / "SKILL.md").read_text() == "edited"  # the other profile untouched
 
 
-def test_profile_list_forget_and_vips(server, capsys):
+def test_profile_list_and_forget(server, capsys):
     from gaca_api.db import users as users_db
     from gaca_api.schemas.profile import KnownActivityIn
     from gaca_api.services import profile as profile_service
@@ -181,10 +181,10 @@ def test_profile_list_forget_and_vips(server, capsys):
     out = capsys.readouterr().out
     assert entry_id in out and "My own trades" in out and "sender contains 'robinhood.com'" in out and "agent" in out
 
-    assert cli.main(["profile", "vips", "Mom", "landlord@example.com"]) == 0
-    assert "Mom, landlord@example.com" in capsys.readouterr().out
+    assert "none yet" in out
 
     assert cli.main(["profile", "forget", "nope"]) == 1
     assert cli.main(["profile", "forget", entry_id]) == 0
     assert cli.main(["profile", "list"]) == 0
     assert "(none)" in capsys.readouterr().out
+
