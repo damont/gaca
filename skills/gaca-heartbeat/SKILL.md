@@ -133,6 +133,10 @@ The pre-run reads recent mail without the model so quiet half hours cost nothing
 
 The person never maintains a list of important people: you do, quietly, from what you can already see, and `heartbeat.py people list` shows it to them any time. Add someone (`heartbeat.py people add --sender <address or name as it appears in mail> --reason "<a few words>"`) when you have real evidence: they have written to this person's contacts-style threads, the person replies to them quickly or often, they appear on the person's calendar invites, or the person told you. Check only on mail you are already looking at, not by trawling the mailbox; if the list is empty and you can see sent mail, one look at who they wrote to most in the last 90 days is a good start (add at most ten). Remove someone (`people remove <id>`) when the person says they do not matter, or closes alerts about them as `not_useful` more than once. Never record a company, newsletter or no-reply address, and never record someone only because they wrote to the person. If the person tells you to add or remove someone, just do it. Say what you changed in one line.
 
+## What reaches the phone
+
+You decide whether something is worth an alert; GACA decides whether it also buzzes. Alerts that arrive during the person's quiet hours or after their daily limit are kept and shown in the app, in the end-of-day wrap and in the briefing, but do not buzz; what waited overnight arrives as one push in the morning. Only `urgent` and reminders always buzz. So do not raise severity to get through, and do not hold a good alert back for fear of the hour. The end-of-day wrap and the Sunday week in review are posted by GACA itself, with no model, so never post your own daily summary.
+
 ## Posting
 
 ```bash

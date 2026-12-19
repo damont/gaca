@@ -60,6 +60,16 @@ def _no_background_watchers(monkeypatch):
 
     monkeypatch.setattr(settings, "automation_alerts", False)
     monkeypatch.setattr(settings, "efficiency_review", False)
+    monkeypatch.setattr(settings, "attention_watch", False)
+
+
+@pytest.fixture(autouse=True)
+def _never_quiet_by_the_wall_clock(monkeypatch):
+    """Whether an alert buzzes depends on the owner's quiet hours; no test result may depend on
+    what time it is where the tests run. tests/test_attention.py puts the real rule back."""
+    from gaca_api.services import attention
+
+    monkeypatch.setattr(attention, "in_quiet_hours", lambda settings, local: False)
 
 
 @pytest.fixture(autouse=True)

@@ -64,6 +64,8 @@ Create alerts using the live `AlertCreate` schema. At the time this skill was au
 
 ### Severity
 
+Severity says how serious it is, not whether it buzzes: GACA holds ordinary alerts back during the owner's quiet hours and past a daily limit (see **gaca-heartbeat**, "What reaches the phone"). Only `urgent` and reminders always buzz.
+
 - `info`: useful completion or non-problematic information that can wait.
 - `warn`: action, decision, permission, or attention is needed, but no immediate severe consequence is expected. This is the default for permission requests.
 - `urgent`: active security/data-loss/availability danger, a genuinely time-sensitive decision, or a high-impact operation blocked on immediate approval. Do not use merely because a task failed.

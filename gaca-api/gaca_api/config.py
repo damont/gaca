@@ -74,6 +74,8 @@ class Settings(BaseSettings):
     # posts ONE alert with an action per suggestion (none if there is nothing worth doing). It goes
     # out on `efficiency_weekday` (0 = Monday) at or after `efficiency_hour`, in the owner's time zone.
     efficiency_review: bool = True
+    # The end-of-day wrap, the weekly look back and the morning release of held alerts (services/attention.py).
+    attention_watch: bool = True
     efficiency_weekday: int = 0
     efficiency_hour: int = 8
     # The pay-per-token price the review compares with (USD per million tokens), so a flat plan can
