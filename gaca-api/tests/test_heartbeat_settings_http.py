@@ -11,7 +11,8 @@ def test_a_new_account_gets_the_defaults(http):
     body = http.get(URL, headers=http.session).json()
     assert body == {"enabled": True, "paused_until": None, "timezone": None, "quiet_start_hour": 22,
                     "quiet_end_hour": 7, "max_alerts_per_day": 3, "min_minutes_between_alerts": 60,
-                    "max_runs_per_day": 30}
+                    "max_runs_per_day": 30, "max_pushes_per_day": 6, "wrap_enabled": True,
+                    "wrap_hour": 18}
 
 
 def test_a_change_is_saved_and_the_rest_is_left_alone(http):

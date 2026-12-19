@@ -147,6 +147,11 @@ class AlertDoc(BaseModel):
     resolution_note: str | None = None
     # Set on a clarification raised against another alert.
     parent_alert_id: str | None = None
+    # Did this alert buzz the phone? None on alerts from before services/attention.py (treated as
+    # "yes"). When it did not, `held_reason` says why ("quiet hours", "daily limit", "report").
+    pushed: bool | None = None
+    pushed_at: datetime | None = None
+    held_reason: str | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -181,7 +186,7 @@ class AlertDoc(BaseModel):
                 data = {**data, "status": "not_useful"}
         return data
 
-    @field_validator("created_at", "status_changed_at")
+    @field_validator("created_at", "status_changed_at", "pushed_at")
     @classmethod
     def _ensure_aware(cls, value: datetime | None) -> datetime | None:
         """Force UTC on any naive datetime, so a naive/aware comparison can never raise."""

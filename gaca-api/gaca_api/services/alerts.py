@@ -13,7 +13,7 @@ from ..models.user import UserDoc
 from ..schemas.alert import AlertCreate, AlertOut, render_value
 from ..utils import drafts
 from ..schemas.event import GacaEvent, RunCompleted, RunFailed
-from . import alert_view, artifact_refs
+from . import alert_view, artifact_refs, attention
 from ..db import cloud as cloud_db
 from . import auth as auth_service
 from . import push as push_service
@@ -66,42 +66,58 @@ async def create(user_id: str, payload: AlertCreate, allow_cloud: bool = True) -
         # A cloud gacabit the caller can see (a pointer) is a valid thing to attach too.
         if not (allow_cloud and await cloud_db.get_pointer(user_id, payload.artifact_id)):
             raise NotFound("artifact", payload.artifact_id)
-    if payload.dedupe_key:
-        existing = await alerts_db.find_by_dedupe_key(user_id, payload.dedupe_key)
-        if existing is not None:
-            updated = AlertDoc.model_validate(
-                {
-                    **existing.model_dump(),
-                    **payload.model_dump(),
-                    "status": "new",
-                    "status_changed_at": utcnow(),
-                    # Clear anything the previous triage left behind, including runs: they
-                    # answered an earlier picture of the condition.
-                    "session_id": None,
-                    "runs": [],
-                    "resolution_note": None,
-                }
-            )
-            await alerts_db.replace(updated)
-            await push_service.notify(
-                user_id,
-                title=updated.title,
-                body=updated.body or "",
-                alert_id=updated.id,
-                severity=updated.severity,
-            )
-            return updated, False
+    user = await users_db.find(user_id)
+    now = utcnow()
+    existing = await alerts_db.find_by_dedupe_key(user_id, payload.dedupe_key) if payload.dedupe_key else None
+    others = [a for a in await alerts_db.find_by_user(user_id) if existing is None or a.id != existing.id]
 
-    alert = AlertDoc(user_id=user_id, **payload.model_dump())
+    if existing is not None:
+        # Still open and already buzzed (or from before this existed): a re-post refreshes the
+        # alert quietly instead of buzzing every half hour. A re-opened one is news again.
+        already_told = existing.status == "new" and existing.pushed is not False
+        verdict = (attention.Verdict(True) if already_told
+                   else attention.decide(user, payload.kind, payload.severity, now, others))
+        fresh = {} if already_told else _push_fields(verdict, now)
+        carried = {"pushed": existing.pushed, "pushed_at": existing.pushed_at, "held_reason": existing.held_reason}
+        updated = AlertDoc.model_validate(
+            {
+                **existing.model_dump(),
+                **payload.model_dump(),
+                "status": "new",
+                "status_changed_at": now,
+                # Clear anything the previous triage left behind, including runs: they
+                # answered an earlier picture of the condition.
+                "session_id": None,
+                "runs": [],
+                "resolution_note": None,
+                **(carried if already_told else fresh),
+            }
+        )
+        await alerts_db.replace(updated)
+        if verdict.push and not already_told:
+            await _buzz(updated)
+        return updated, False
+
+    verdict = attention.decide(user, payload.kind, payload.severity, now, others)
+    alert = AlertDoc(user_id=user_id, **payload.model_dump(), **_push_fields(verdict, now))
     await alerts_db.insert(alert)
+    if verdict.push:
+        await _buzz(alert)
+    return alert, True
+
+
+def _push_fields(verdict: "attention.Verdict", now) -> dict:
+    return {"pushed": verdict.push, "pushed_at": now if verdict.push else None, "held_reason": verdict.reason}
+
+
+async def _buzz(alert: AlertDoc) -> None:
     await push_service.notify(
-        user_id,
+        alert.user_id,
         title=alert.title,
         body=alert.body or "",
         alert_id=alert.id,
         severity=alert.severity,
     )
-    return alert, True
 
 
 async def to_out(user_id: str, alerts: list[AlertDoc]) -> list[AlertOut]:

@@ -22,6 +22,9 @@ class HeartbeatSettingsUpdate(BaseModel):
     quiet_end_hour: int | None = Field(default=None, ge=0, le=23)
     max_alerts_per_day: int | None = Field(default=None, ge=0, le=20)
     min_minutes_between_alerts: int | None = Field(default=None, ge=0, le=1440)
+    max_pushes_per_day: int | None = Field(default=None, ge=0, le=50)
+    wrap_enabled: bool | None = None
+    wrap_hour: int | None = Field(default=None, ge=0, le=23)
     max_runs_per_day: int | None = Field(default=None, ge=0, le=96)
 
     @field_validator("timezone")

@@ -41,6 +41,12 @@ class HeartbeatSettings(BaseModel):
     # The most alerts it may send in a day, and the least gap between two. `urgent` ones skip both.
     max_alerts_per_day: int = Field(default=3, ge=0, le=20)
     min_minutes_between_alerts: int = Field(default=60, ge=0, le=1440)
+    # Phone buzzes from ALL sources in a day, `urgent` and reminders excepted. Past it, alerts still
+    # land in the app and the end-of-day wrap, they just stop buzzing (services/attention.py).
+    max_pushes_per_day: int = Field(default=6, ge=0, le=50)
+    # The end-of-day wrap (and, on Sundays, the week in review): one quiet alert, no buzz.
+    wrap_enabled: bool = True
+    wrap_hour: int = Field(default=18, ge=0, le=23)
     # A cost ceiling: each run is a model call.
     max_runs_per_day: int = Field(default=30, ge=0, le=96)
 
