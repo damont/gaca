@@ -94,6 +94,7 @@ def test_skills_tell_the_agent_never_to_use_a_public_address():
 class Recorder(BaseHTTPRequestHandler):
     log: list = []
     status = 200
+    briefing: dict | None = None
 
     def _handle(self):
         length = int(self.headers.get("content-length") or 0)
@@ -101,6 +102,8 @@ class Recorder(BaseHTTPRequestHandler):
         Recorder.log.append((self.command, self.path, self.headers.get("authorization"), body))
         payload = {"id": "alert1", "items": json.loads(body).get("items", []) if body.startswith("{") else [],
                    "sections": [{"key": "weather", "title": "Weather", "items": [{"title": "x"}]}], "summary": None}
+        if Recorder.briefing is not None and self.command == "GET":
+            payload = Recorder.briefing
         self.send_response(Recorder.status)
         self.send_header("content-type", "application/json")
         self.end_headers()
@@ -114,7 +117,7 @@ class Recorder(BaseHTTPRequestHandler):
 
 @pytest.fixture
 def gaca():
-    Recorder.log, Recorder.status = [], 200
+    Recorder.log, Recorder.status, Recorder.briefing = [], 200, None
     server = HTTPServer(("127.0.0.1", 0), Recorder)
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
@@ -177,23 +180,29 @@ def test_summary_is_put_for_the_day(gaca):
     assert (method, path, json.loads(body)) == ("PUT", "/api/briefings/2026-10-11", {"summary": "Busy day; rain after 3."})
 
 
-def test_finish_sends_one_deduped_ready_alert(gaca):
-    gaca("finish", "--date", "2026-10-11")
-    get, post = Recorder.log
-    assert get[:2] == ("GET", "/api/briefings?date=2026-10-11")
-    alert = json.loads(post[3])
-    assert post[:2] == ("POST", "/api/alerts") and alert["kind"] == "briefing.posted" and alert["severity"] == "info"
-    assert alert["dedupe_key"] == "briefing:posted:2026-10-11" and alert["crew"] == "default"
+def test_finish_is_silent_when_the_briefing_went_well(gaca):
+    r = gaca("finish", "--date", "2026-10-11")
+    assert [e[:2] for e in Recorder.log] == [("GET", "/api/briefings?date=2026-10-11")]
+    assert "no alert" in r.stdout
 
 
-def test_finish_with_problems_is_a_warning(gaca):
+def test_finish_with_problems_raises_one_deduped_warning(gaca):
     gaca("finish", "--date", "2026-10-11", "--problem", "news: web search failed")
+    get, post = Recorder.log
+    alert = json.loads(post[3])
+    assert post[:2] == ("POST", "/api/alerts") and alert["kind"] == "briefing.problem" and alert["severity"] == "warn"
+    assert "news: web search failed" in alert["body"] and alert["dedupe_key"] == "briefing:problem:2026-10-11"
+
+
+def test_finish_on_an_empty_briefing_raises_an_error_alert_and_fails(gaca):
+    Recorder.briefing = {"date": "2026-10-11", "sections": [], "summary": None}
+    r = gaca("finish", "--date", "2026-10-11", check=False)
     alert = json.loads(Recorder.log[1][3])
-    assert alert["severity"] == "warn" and "news: web search failed" in alert["body"]
+    assert r.returncode == 2 and alert["severity"] == "error" and alert["title"] == "Daily briefing failed"
 
 
 def test_the_crew_is_the_hermes_profile_it_runs_as(gaca):
-    gaca("finish", "--date", "2026-10-11", env={"HERMES_PROFILE": "research"})
+    gaca("finish", "--date", "2026-10-11", "--problem", "x", env={"HERMES_PROFILE": "research"})
     assert json.loads(Recorder.log[1][3])["crew"] == "research"
 
 

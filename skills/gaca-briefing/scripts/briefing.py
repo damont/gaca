@@ -13,7 +13,7 @@ the agent's job.
   delete --date D --key K        remove a section
   summary --date D [--text T]    set the day's 1-3 sentence summary (T, or stdin)
   finish --date D [--problem T ...]
-                                 send the "briefing ready" alert (a warning if there were problems)
+                                 close the briefing: silent when all went well, an alert only if sections failed or it is empty
 
 Secrets come from the environment (GACA_API_TOKEN) and are never printed. Dates are YYYY-MM-DD in the
 user's own time zone: set GACA_TIMEZONE (e.g. America/Chicago) or the machine's local zone is used.
@@ -156,28 +156,38 @@ def profile_name() -> str:
 
 
 def cmd_finish(args) -> None:
+    """Close the briefing. A good briefing is silent: it is on the Today tab, and an alert for it every morning is
+    noise. An alert is sent only when something went wrong: sections that failed (`--problem`), or nothing at all."""
     day = day_arg(args.date)
     briefing = request("GET", f"/api/briefings?date={day.isoformat()}")
     sections = briefing.get("sections", [])
-    if not sections and not briefing.get("summary"):
-        die("Briefing is empty; not sending a 'ready' alert", 2)
-    parts = [f"{s['title']} ({len(s.get('items', []))})" if s.get("items") else s["title"] for s in sections]
-    body = "Posted: " + "; ".join(parts) + "."
-    if args.problem:
+    empty = not sections and not briefing.get("summary")
+    if not empty and not args.problem:
+        print("briefing complete: no alert (alerts are for problems only)")
+        return
+    if empty:
+        title, body, severity = "Daily briefing failed", "Nothing was posted to today's briefing.", "error"
+    else:
+        parts = [f"{s['title']} ({len(s.get('items', []))})" if s.get("items") else s["title"] for s in sections]
+        title, severity = "Daily briefing is incomplete", "warn"
+        body = "Posted: " + "; ".join(parts) + ".\nProblems: " + "; ".join(args.problem)
+    if empty and args.problem:
         body += "\nProblems: " + "; ".join(args.problem)
     payload = {
         "source": "daily-briefing",
         "crew": profile_name(),
-        "kind": "briefing.posted",
-        "severity": "warn" if args.problem else "info",
-        "title": "Daily briefing ready (with gaps)" if args.problem else "Daily briefing ready",
+        "kind": "briefing.problem",
+        "severity": severity,
+        "title": title,
         "body": body,
         "data": {"date": day.isoformat(), "sections": [s["key"] for s in sections]},
-        "dedupe_key": f"briefing:posted:{day.isoformat()}",
+        "dedupe_key": f"briefing:problem:{day.isoformat()}",
         "suggested_actions": [],
     }
     created = request("POST", "/api/alerts", payload)
     print(f"alert: {created.get('id', '?') if isinstance(created, dict) else '?'}")
+    if empty:
+        sys.exit(2)
 
 
 def main() -> None:
