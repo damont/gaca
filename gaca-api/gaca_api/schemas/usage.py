@@ -27,6 +27,7 @@ class UsageLine(BaseModel):
     share: float = 0.0  # of everything the crew used in the window, 0..1
     model: str | None = None
     schedule: str | None = None
+    has_ungated_script: bool = False  # it has a script, but one that never lets the model be skipped
     has_prerun: bool = False  # the automation already has a pre-run check/monitor script
     previous_total_tokens: int | None = None  # the same line in the window before
 

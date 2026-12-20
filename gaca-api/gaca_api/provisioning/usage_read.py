@@ -122,6 +122,20 @@ def summarize(rows: list[dict]) -> list[dict]:
     return out
 
 
+def _script_can_skip_the_model(profile_dir: Path, name: str | None) -> bool | None:
+    """Does the job's script ever tell Hermes to skip the model (mention `wakeAgent`)? None when we
+    can't tell (no script, a path, an unreadable or huge file): callers then assume it does."""
+    if not name or "/" in name or "\\" in name or name.startswith("."):
+        return None
+    path = profile_dir / "scripts" / name
+    try:
+        if not _regular(path) or os.lstat(path).st_size > 256 * 1024:
+            return None
+        return "wakeAgent" in path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+
+
 def _jobs(profile_dir: Path) -> list[dict]:
     cron = profile_dir / "cron"
     path = cron / "jobs.json"
@@ -146,6 +160,7 @@ def _jobs(profile_dir: Path) -> list[dict]:
         item["skills"] = [str(s)[:80] for s in item["skills"]][:20] if isinstance(item["skills"], list) else []
         item["enabled"] = item["enabled"] is not False
         item["no_agent"] = bool(item["no_agent"])
+        item["script_gates"] = _script_can_skip_the_model(profile_dir, item["script"])
         out.append(item)
     return out
 

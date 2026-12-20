@@ -54,7 +54,11 @@ def _line(crew: str, group: dict, jobs: dict[str, dict]) -> UsageLine:
         total_tokens=prompt + output,
         model=group.get("model"),
         schedule=(job or {}).get("schedule_display"),
-        has_prerun=bool(job and (job.get("script") or job.get("monitor_script") or job.get("monitor_url"))),
+        # A script only counts as a pre-run check if it can tell Hermes to skip the model. One that just
+        # fetches data for the model to read (script_gates is False) is the commonest big saving missed.
+        has_prerun=bool(job and (job.get("monitor_script") or job.get("monitor_url")
+                                 or (job.get("script") and job.get("script_gates") is not False))),
+        has_ungated_script=bool(job and job.get("script") and job.get("script_gates") is False),
     )
 
 
@@ -105,7 +109,10 @@ def findings(lines: list[UsageLine], days: int) -> list[UsageFinding]:
                 title=f"Add a pre-run check to {line.name}",
                 detail=(f"{line.silent_runs} of its {line.runs} runs ended with nothing to say, yet each one woke "
                         f"the model ({_short(line.total_tokens)} tokens, {round(line.share * 100)}% of everything). "
-                        "A small script can look first and skip the model when nothing changed."),
+                        + ("Its script only fetches data for the model to read; extending it to decide whether "
+                           "anything changed lets the model be skipped. "
+                           if line.has_ungated_script else
+                           "A small script can look first and skip the model when nothing changed.")),
                 estimated_weekly_savings=int(line.total_tokens * silent * 0.8 / scale),
             ))
         elif line.share >= REVIEW_MIN_SHARE or (per_call >= REVIEW_MAX_PER_CALL and line.share >= REVIEW_PER_CALL_MIN_SHARE):
