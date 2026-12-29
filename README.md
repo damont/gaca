@@ -4,6 +4,17 @@ A phone app for the AI agent you run yourself. GACA is a small server plus an An
 [Hermes](https://github.com/NousResearch/hermes-agent) agent posts alerts, briefings and
 pages to the app, and you chat with it from anywhere.
 
+## What it does for you
+
+- **Clears inbox clutter** into Trash under rules you approve: dry run first, hard limits, never a permanent delete, always an undo.
+- **Asks "are you ready?" once** about the one calendar event that needs something from you, after doing the legwork.
+- **Watches your code and your sites** every day: production, tests, stuck pull requests and the numbers you care about, and only wakes the model when something is wrong.
+- **Is built to get you off your phone:** quiet hours, a daily limit on buzzes, one push in the morning for what waited overnight, an end-of-day note, a look back at the week, and pages that put themselves away when unused.
+- **Works with the mail and calendar you already have**, whichever they are, and only ever suggests: it never sends, pays, merges or permanently deletes for you.
+- **Stays cheap.** One real, busy week (a portfolio monitor every 30 minutes included) was about 80M model tokens, roughly $3 on a cheap pay-per-token model (about $14 a month at November 2026 prices). Quiet half hours cost no tokens at all. That is one person's setup, not a promise.
+
+Short how-tos: [what you can ask your agent to do](docs/recipes.md).
+
 **One server belongs to one person.** You run it on a machine you control (next to Hermes), pair
 your phone with it, and that is the whole account system: no sign-up, no passwords, no other users.
 
