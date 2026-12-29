@@ -25,6 +25,7 @@ class HeartbeatSettingsUpdate(BaseModel):
     max_pushes_per_day: int | None = Field(default=None, ge=0, le=50)
     wrap_enabled: bool | None = None
     wrap_hour: int | None = Field(default=None, ge=0, le=23)
+    archive_unused_pages_days: int | None = Field(default=None, ge=0, le=365)
     max_runs_per_day: int | None = Field(default=None, ge=0, le=96)
 
     @field_validator("timezone")

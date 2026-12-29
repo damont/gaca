@@ -25,7 +25,10 @@ from ..db import users as users_db
 from ..models.alert import AlertDoc, SuggestedAction
 from ..models.user import UserDoc
 from ..schemas.alert import AlertCreate
+from ..db import artifacts as artifacts_db
+from ..schemas.artifact import ArtifactPatch
 from . import alerts as alerts_service
+from . import artifacts as artifacts_service
 from . import attention
 from . import push as push_service
 from .efficiency_watch import _crew_for_alert
@@ -186,6 +189,53 @@ async def release(user: UserDoc, now: datetime | None = None) -> int:
     return len(waiting)
 
 
+def _utc(moment: datetime) -> datetime:
+    return moment.replace(tzinfo=timezone.utc) if moment.tzinfo is None else moment.astimezone(timezone.utc)
+
+
+PAGES_KIND = "attention.pages"
+_MAX_PUT_AWAY = 10
+
+
+async def tidy_pages(user: UserDoc, now: datetime | None = None) -> list[str]:
+    """Once a day, put away pages nobody has opened, changed or created for `archive_unused_pages_days`.
+    Archived, never deleted: the data stays and a tap brings the page back. One quiet alert names them.
+    Returns the titles."""
+    days = user.heartbeat.archive_unused_pages_days
+    now = now or datetime.now(timezone.utc)
+    marker = f"attention:pages:{user.id}:{now.astimezone(attention.zone(user)).date().isoformat()}"
+    if days <= 0 or await meta_db.get(marker) is not None:
+        return []
+    cutoff = now - timedelta(days=days)
+    rows = await artifacts_db.find_many(user.id, False, None, None, 1000)
+    stale = []
+    for row in rows:
+        seen = max(_utc(t) for t in (row.doc.last_opened_at, row.doc.created_at, row.updated_at) if t)
+        if seen < cutoff:
+            stale.append((seen, row))
+    stale.sort(key=lambda pair: pair[0])
+    put_away = stale[:_MAX_PUT_AWAY]
+    await meta_db.put(marker, {"at": now.isoformat(), "count": len(put_away)})
+    if not put_away:
+        return []
+    for _, row in put_away:
+        await artifacts_service.patch(user.id, row.doc.id, ArtifactPatch(archived=True))
+    titles = [row.doc.title for _, row in put_away]
+    await alerts_service.create(user.id, AlertCreate(
+        kind=PAGES_KIND, severity="info", source="gaca-api", crew=_crew_for_alert(user),
+        title=f"Put away {_plural(len(titles), 'unused page')}",
+        body=(f"Nobody opened or changed these for {days} days, so they were archived (nothing was deleted):\n"
+              + "\n".join(f"- {t}" for t in titles) + "\n\nThey are under Archived in the Artifacts tab."),
+        dedupe_key=f"pages:{now.date().isoformat()}",
+        suggested_actions=[SuggestedAction(
+            label=f"Bring back {row.doc.title}", kind="artifact.unarchive",
+            prompt=(f'Use the gaca-artifacts skill: run `unarchive {row.doc.id}` to bring the page "{row.doc.title}" '
+                    "back, then confirm in one line."))
+            for _, row in put_away[:5]],
+    ))
+    return titles
+
+
 async def _loop() -> None:
     await asyncio.sleep(90.0)
     while True:
@@ -193,6 +243,7 @@ async def _loop() -> None:
             user = await users_db.first()
             if user is not None:
                 await release(user)
+                await tidy_pages(user)
                 await wrap(user)
         except asyncio.CancelledError:
             raise

@@ -47,6 +47,9 @@ class HeartbeatSettings(BaseModel):
     # The end-of-day wrap (and, on Sundays, the week in review): one quiet alert, no buzz.
     wrap_enabled: bool = True
     wrap_hour: int = Field(default=18, ge=0, le=23)
+    # Pages nobody has opened or changed for this many days are put away (archived, never deleted) and the
+    # wrap says which. 0 = never.
+    archive_unused_pages_days: int = Field(default=45, ge=0, le=365)
     # A cost ceiling: each run is a model call.
     max_runs_per_day: int = Field(default=30, ge=0, le=96)
 
