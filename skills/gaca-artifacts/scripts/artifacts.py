@@ -18,7 +18,7 @@ writes the data they keep. Standard library only.
   remove REF COLLECTION ID  /  clear REF COLLECTION
   events REF [--unhandled] [--after N]         what the page told the agent (button presses...)
   handled REF UPTO                             mark events up to seq UPTO as handled
-  versions REF  /  restore REF VERSION  /  archive REF  /  delete REF --yes
+  versions REF  /  restore REF VERSION  /  archive REF  /  unarchive REF  /  delete REF --yes
   photos REF                                   the page's photos (ids, sizes, who added them)
   photo-add REF --file F | --attachment ID     add a photo (an image file, or a photo sent in the chat by its
                                                attachment id); prints its id: put that id in the page's data
@@ -378,6 +378,11 @@ def cmd_archive(args):
     print("Archived.")
 
 
+def cmd_unarchive(args):
+    api("PATCH", f"/artifacts/{resolve(args.ref)}", {"archived": False})
+    print("Brought back.")
+
+
 def cmd_delete(args):
     aid = resolve(args.ref)
     a = api("GET", f"/artifacts/{aid}")
@@ -647,6 +652,7 @@ def main():
     add("versions", cmd_versions, "ref")
     sp = add("restore", cmd_restore, "ref", "version")
     add("archive", cmd_archive, "ref")
+    add("unarchive", cmd_unarchive, "ref")
     sp = add("delete", cmd_delete, "ref"); sp.add_argument("--yes", action="store_true")
     add("photos", cmd_photos, "ref")
     sp = add("photo-add", cmd_photo_add, "ref"); sp.add_argument("--file"); sp.add_argument("--attachment")

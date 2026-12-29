@@ -196,3 +196,45 @@ def test_on_sunday_the_wrap_is_the_week_and_offers_to_hear_less_of_a_noisy_kind(
     [action] = posted.suggested_actions
     assert action.label == "Alert me less about email.promo" and "gaca-preferences" in action.prompt
     assert "gaca-heartbeat" in action.prompt
+
+
+# ── putting unused pages away ────────────────────────────────────────────────
+
+from gaca_api.schemas.artifact import ArtifactCreate  # noqa: E402
+from gaca_api.services import artifacts as artifacts_service  # noqa: E402
+
+
+def test_pages_nobody_used_for_a_month_and_a_half_are_put_away_not_deleted(world, monkeypatch):
+    async def go(owner):
+        now = ny(20, 12)
+        for title, age in (("Old costco", 60), ("Fresh trip", 5), ("Quiet but opened", 70)):
+            monkeypatch.setattr(artifacts_service, "utcnow", lambda age=age: now - timedelta(days=age))
+            page = await artifacts_service.create(owner.id, ArtifactCreate(title=title, html="<p>x</p>"))
+            if title == "Quiet but opened":
+                monkeypatch.setattr(artifacts_service, "utcnow", lambda: now - timedelta(days=3))
+                await artifacts_service.mark_opened(owner.id, page.id)
+        monkeypatch.setattr(artifacts_service, "utcnow", lambda: now)
+        put_away = await attention_watch.tidy_pages(owner, now)
+        again = await attention_watch.tidy_pages(owner, now + timedelta(hours=2))
+        listed = [a.title for a in (await artifacts_service.list_for_user(owner.id)).artifacts]
+        everything = [a.title for a in (await artifacts_service.list_for_user(owner.id, include_archived=True)).artifacts]
+        alerts = await alerts_db.find_by_user(owner.id)
+        return put_away, again, listed, everything, alerts
+
+    put_away, again, listed, everything, alerts = run_in_db(go)
+    assert put_away == ["Old costco"] and again == []
+    assert sorted(listed) == ["Fresh trip", "Quiet but opened"] and len(everything) == 3
+    [report] = alerts
+    assert report.kind == "attention.pages" and report.pushed is False and "- Old costco" in report.body
+    [action] = report.suggested_actions
+    assert action.label == "Bring back Old costco" and "unarchive" in action.prompt
+
+
+def test_putting_pages_away_can_be_switched_off(world, monkeypatch):
+    async def go(owner):
+        now = ny(20, 12)
+        monkeypatch.setattr(artifacts_service, "utcnow", lambda: now - timedelta(days=200))
+        await artifacts_service.create(owner.id, ArtifactCreate(title="Ancient", html="<p>x</p>"))
+        return await attention_watch.tidy_pages(owner, now)
+
+    assert run_in_db(go, archive_unused_pages_days=0) == []
