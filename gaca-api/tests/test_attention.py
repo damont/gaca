@@ -155,6 +155,7 @@ def test_the_wrap_says_what_happened_and_what_is_left_and_waits_for_its_hour(wor
     assert "3 alerts came in today: 1 handled by GACA, 1 by you" in posted.body
     assert "1 stayed off your phone (1 daily limit)" in posted.body
     assert "- Waiting" in posted.body and "- Old open" in posted.body
+    assert "needs you tonight" not in posted.body and "stays open in the app" in posted.body
     assert world["buzzes"] == []
 
 

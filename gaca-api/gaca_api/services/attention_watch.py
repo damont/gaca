@@ -77,7 +77,7 @@ def build_day(user: UserDoc, alerts: list[AlertDoc], local: datetime) -> AlertCr
     if open_now:
         lines.append("Still open:\n" + "\n".join(f"- {a.title}" for a in open_now[:_MAX_LISTED])
                      + (f"\n- and {len(open_now) - _MAX_LISTED} more" if len(open_now) > _MAX_LISTED else ""))
-        lines.append("None of it needs you tonight. It will be in the morning briefing.")
+        lines.append("All of it stays open in the app.")
         title = f"Today: {_plural(len(open_now), 'thing')} still open"
     else:
         lines.append("Nothing is waiting on you. You can put the phone down.")
