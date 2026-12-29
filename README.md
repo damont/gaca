@@ -15,11 +15,12 @@ pages to the app, and you chat with it from anywhere.
 
 Short how-tos: [what you can ask your agent to do](docs/recipes.md).
 
-<p>
-  <img src="docs/images/app-alerts.png" alt="The Alerts tab in the Android app: a note that an unused page was put away, a failed test run caught on a pull request, and the end-of-day note" width="300">
-  &nbsp;&nbsp;
-  <img src="docs/images/app-end-of-day.png" alt="The end-of-day alert opened: what came in today, who handled it, what is still open, and buttons to close it yourself" width="300">
-</p>
+<table>
+  <tr>
+    <td valign="top"><img src="docs/images/app-alerts.png" alt="The Alerts tab in the Android app: a note that an unused page was put away, a failed test run caught on a pull request, and the end-of-day note" width="300"></td>
+    <td valign="top"><img src="docs/images/app-end-of-day.png" alt="The end-of-day alert opened: what came in today, who handled it, what is still open, and buttons to close it yourself" width="300"></td>
+  </tr>
+</table>
 
 <sub>The Android app on a real server. Names in the end-of-day list are covered.</sub>
 
