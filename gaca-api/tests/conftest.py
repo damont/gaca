@@ -71,6 +71,14 @@ def _never_quiet_by_the_wall_clock(monkeypatch):
 
     monkeypatch.setattr(attention, "in_quiet_hours", lambda settings, local: False)
 
+    # The reminders' own quiet-hours rule: only a test that names a time zone (so it chose the
+    # hours on purpose) gets the real rule; the default 22:00-07:00 in the machine's zone does not apply.
+    from gaca_api.services import reminders
+
+    real = reminders.in_quiet_hours
+    monkeypatch.setattr(reminders, "in_quiet_hours",
+                        lambda settings, now: real(settings, now) if settings.timezone else False)
+
 
 @pytest.fixture(autouse=True)
 def _no_real_heartbeat_job(monkeypatch):
